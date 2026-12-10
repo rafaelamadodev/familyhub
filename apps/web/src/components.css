@@ -1,7 +1,7 @@
 /* Shared component contracts. Keep this layer small and predictable. */
 .button,
 .button-danger {
-  min-height: 42px;
+  min-height: var(--control-height, 42px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -10,11 +10,11 @@
 }
 
 .button {
-  border-radius: 10px;
+  border-radius: var(--radius-md, 10px);
 }
 
 .text-button {
-  min-height: 36px;
+  min-height: calc(var(--control-height, 44px) - 8px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,8 +28,8 @@
 .filters select,
 .search-field input,
 .family-selector select {
-  min-height: 44px;
-  border-radius: 10px;
+  min-height: var(--control-height, 44px);
+  border-radius: var(--radius-md, 10px);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;

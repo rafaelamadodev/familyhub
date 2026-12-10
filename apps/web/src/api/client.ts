@@ -112,6 +112,8 @@ export const api = {
     apiRequest("/api/v1/auth/login", { method: "POST", body: JSON.stringify(body) }, loginSchema),
   register: (body: { name: string; email: string; password: string }) =>
     send<{ message: string }>("/api/v1/auth/register", "POST", body),
+  forgotPassword: (email: string) =>
+    send<{ message: string }>("/api/v1/auth/forgot-password", "POST", { email }),
   me: () => apiRequest("/api/v1/me", {}, z.object({ user: userSchema })),
   updateProfile: (body: {
     name: string;

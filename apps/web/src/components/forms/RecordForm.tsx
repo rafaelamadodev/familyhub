@@ -1,29 +1,8 @@
-import { useState } from "react";
-export type Field = {
-  name: string;
-  label: string;
-  type?:
-    | "text"
-    | "textarea"
-    | "number"
-    | "date"
-    | "datetime-local"
-    | "month"
-    | "email"
-    | "password"
-    | "select"
-    | "checkbox"
-    | "weekdays"
-    | "multiselect";
-  required?: boolean;
-  options?: { value: string; label: string }[];
-  min?: number;
-  max?: number;
-  maxLength?: number;
-  step?: string;
-  hint?: string;
-};
-export type Values = Record<string, string | number | boolean | string[] | null>;
+import { useRef, useState } from "react";
+import { FormField } from "./FormField";
+import { FormActions } from "./FormActions";
+import type { Field, Values } from "./fieldTypes";
+export type { Field, Values } from "./fieldTypes";
 export function RecordForm({
   fields,
   initial = {},
@@ -40,10 +19,12 @@ export function RecordForm({
   const [values, setValues] = useState<Values>(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   const change = (name: string, value: Values[string]) =>
     setValues((previous) => ({ ...previous, [name]: value }));
   return (
     <form
+      ref={formRef}
       className="form-stack"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -64,126 +45,28 @@ export function RecordForm({
           await onSubmit(data);
         } catch (error) {
           setError(error instanceof Error ? error.message : "Não foi possível salvar");
+          requestAnimationFrame(() => {
+            (formRef.current?.querySelector(":invalid") as HTMLElement | null)?.focus();
+          });
         } finally {
           setPending(false);
         }
       }}
     >
-      {fields.map((field) =>
-        field.type === "weekdays" ? (
-          <fieldset className="weekday-field" key={field.name}>
-            <legend>{field.label}</legend>
-            {field.hint && <small>{field.hint}</small>}
-            <div className="weekday-options">
-              {field.options?.map((option) => {
-                const selected = Array.isArray(values[field.name]) ? (values[field.name] as string[]) : [];
-                return (
-                  <label key={option.value}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(option.value)}
-                      onChange={(event) =>
-                        change(
-                          field.name,
-                          event.target.checked
-                            ? [...selected, option.value]
-                            : selected.filter((day) => day !== option.value),
-                        )
-                      }
-                    />
-                    {option.label}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : (
-          <label key={field.name}>
-            {field.label}
-            {field.type === "textarea" ? (
-              <textarea
-                maxLength={2000}
-                value={String(values[field.name] ?? "")}
-                required={field.required}
-                onChange={(event) => change(field.name, event.target.value)}
-              />
-            ) : field.type === "multiselect" ? (
-              <select
-                multiple
-                value={(values[field.name] ?? []) as string[]}
-                onChange={(event) =>
-                  change(
-                    field.name,
-                    Array.from(event.target.selectedOptions).map((option) => option.value),
-                  )
-                }
-              >
-                {field.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : field.type === "select" ? (
-              <select
-                required={field.required}
-                value={String(values[field.name] ?? "")}
-                onChange={(event) => change(field.name, event.target.value)}
-              >
-                <option value="">Selecione</option>
-                {field.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : field.type === "checkbox" ? (
-              <input
-                type="checkbox"
-                checked={Boolean(values[field.name])}
-                onChange={(event) => change(field.name, event.target.checked)}
-              />
-            ) : (
-              <input
-                type={field.type ?? "text"}
-                value={String(values[field.name] ?? "")}
-                required={field.required}
-                min={field.min}
-                max={field.max}
-                step={field.step}
-                maxLength={field.maxLength ?? (field.type === "password" ? 128 : 2000)}
-                autoComplete={field.type === "password" ? "current-password" : undefined}
-                onChange={(event) =>
-                  change(
-                    field.name,
-                    field.type === "number"
-                      ? event.target.value === ""
-                        ? null
-                        : Number(event.target.value)
-                      : event.target.value,
-                  )
-                }
-              />
-            )}
-            {field.hint && <small>{field.hint}</small>}
-          </label>
-        ),
-      )}
+      {fields.map((field) => (
+        <FormField
+          key={field.name}
+          field={field}
+          value={values[field.name]}
+          onChange={(value) => change(field.name, value)}
+        />
+      ))}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <div className="actions">
-        <button className="button button-primary" disabled={pending}>
-          {pending ? "Salvando…" : submitLabel}
-        </button>
-        {onCancel && (
-          <button type="button" className="button button-secondary" onClick={onCancel}>
-            Cancelar
-          </button>
-        )}
-      </div>
+      <FormActions pending={pending} submitLabel={submitLabel} onCancel={onCancel} />
     </form>
   );
 }

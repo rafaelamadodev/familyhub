@@ -11,7 +11,7 @@ export function PhotoPicker({
     <div className="photo-picker">
       <div className="family-photo-row">
         {value ? (
-          <img className="family-avatar-preview" src={value} alt="Foto selecionada" />
+          <img className="family-avatar-preview" src={value} alt="Foto selecionada" width={76} height={76} />
         ) : (
           <span className="family-avatar-preview family-avatar-placeholder">⌂</span>
         )}

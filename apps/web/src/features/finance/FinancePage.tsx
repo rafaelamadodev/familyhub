@@ -4,6 +4,7 @@ import { domainApi, downloadData } from "../../api/domain";
 import { RecordForm, type Field } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
+import { useUrlParam } from "../../hooks/useUrlParam";
 type Entry = {
   id: string;
   description: string;
@@ -15,7 +16,7 @@ type Entry = {
 };
 const currency = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function FinancePage({ familyId }: { familyId: string }) {
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useUrlParam("financeMonth", new Date().toISOString().slice(0, 7));
   const query = useFamilyData<{ entries: Entry[]; total: number }>("finance", familyId, "&month=" + month);
   const refresh = useRefresh();
   const [editing, setEditing] = useState<Entry | "new" | null>(null);

@@ -148,6 +148,7 @@ export function AppShell({
   }, [menu]);
   return (
     <div className="home-app">
+      <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
       <aside className={"sidebar " + (menu ? "mobile-open" : "")}>
         <Brand />
         <p className="sidebar-family">{familyName}</p>
@@ -180,7 +181,7 @@ export function AppShell({
         </div>
       </aside>
       {menu && <button className="mobile-scrim" aria-label="Fechar menu" onClick={() => setMenu(false)} />}
-      <main className={route === "Início" ? "dashboard-shell" : undefined}>
+      <main id="main-content" className={route === "Início" ? "dashboard-shell" : undefined} tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-context">
             <button

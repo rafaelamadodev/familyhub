@@ -18,6 +18,14 @@ import { DocumentsPage } from "../features/documents/DocumentsPage";
 import { FinancePage } from "../features/finance/FinancePage";
 import { PrivacyPage } from "../features/privacy/PrivacyPage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
+const validRoutes = new Set([
+  "Início", "Calendário", "Tarefas", "Compras", "Financeiro", "Saúde", "Crianças", "Documentos",
+  "Família", "Notificações", "Perfil", "Privacidade",
+]);
+const routeFromUrl = () => {
+  const route = new URLSearchParams(window.location.search).get("route");
+  return route && validRoutes.has(route) ? route : "Início";
+};
 
 const tokenFromHash = () => {
   const hash = new URLSearchParams(location.hash.slice(1));
@@ -35,9 +43,9 @@ export function App() {
       sessionStorage.getItem("familyhub.invite") ??
       "",
   );
-  const [route, setRoute] = useState("Início");
+  const [route, setRoute] = useState(routeFromUrl);
   const [familyId, setFamilyId] = useState("");
-  const [focusedId, setFocusedId] = useState("");
+  const [focusedId, setFocusedId] = useState(() => new URLSearchParams(window.location.search).get("focus") ?? "");
   const [notice, setNotice] = useState("");
   const [offline, setOffline] = useState(!navigator.onLine);
   useEffect(() => {
@@ -67,6 +75,11 @@ export function App() {
     params.delete("familyId");
     const query = params.toString();
     history.replaceState(null, "", location.pathname + (query ? `?${query}` : "") + location.hash);
+  }, []);
+  useEffect(() => {
+    const syncRoute = () => setRoute(routeFromUrl());
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -143,6 +156,11 @@ export function App() {
     setRoute(nextRoute);
     setFocusedId(id ?? "");
     setNotice("");
+    const url = new URL(window.location.href);
+    url.searchParams.set("route", nextRoute);
+    if (id) url.searchParams.set("focus", id);
+    else url.searchParams.delete("focus");
+    window.history.pushState({}, "", url.pathname + `?${url.searchParams}` + url.hash);
     window.scrollTo({ top: 0 });
   };
   if (boot && !tokenAction)

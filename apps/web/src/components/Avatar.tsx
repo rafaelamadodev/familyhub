@@ -1,12 +1,15 @@
 import type { User } from "../api/client";
-export function Avatar({ user, large = false }: { user: Pick<User, "name" | "photoUrl">; large?: boolean }) {
+export function Avatar({ user, size = "default" }: { user: Pick<User, "name" | "photoUrl">; size?: "default" | "large" }) {
+  const className = `avatar ${size === "large" ? "avatar-large" : ""}`;
   return user.photoUrl ? (
     <img
-      className={`avatar ${large ? "avatar-large" : ""}`}
+      className={className}
       src={user.photoUrl}
       alt={`Foto de ${user.name}`}
+      width={size === "large" ? 76 : 32}
+      height={size === "large" ? 76 : 32}
     />
   ) : (
-    <span className={`avatar ${large ? "avatar-large" : ""}`}>{user.name.charAt(0).toUpperCase()}</span>
+    <span className={className}>{user.name.charAt(0).toUpperCase()}</span>
   );
 }

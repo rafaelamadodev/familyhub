@@ -1,0 +1,56 @@
+/* Shared list and filter behavior for the administrative areas. */
+.record-list,
+.filters,
+.editor {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filters > *,
+.record-row > * {
+  min-width: 0;
+}
+
+.record-row > :first-child {
+  flex: 1 1 auto;
+}
+
+.record-row h3,
+.record-row p,
+.record-row small,
+.record-row b {
+  overflow-wrap: anywhere;
+}
+
+.filters input,
+.filters select,
+.search-field input,
+.family-selector select {
+  width: 100%;
+}
+
+.filters label {
+  min-width: min(190px, 100%);
+}
+
+.editor {
+  width: min(100%, 720px);
+}
+
+@media (max-width: 820px) {
+  .filters {
+    align-items: stretch;
+  }
+
+  .filters > *,
+  .filters label,
+  .search-field,
+  .family-selector {
+    width: 100%;
+    max-width: none;
+  }
+
+  .record-row {
+    gap: 14px;
+  }
+}

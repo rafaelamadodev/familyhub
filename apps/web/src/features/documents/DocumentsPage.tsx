@@ -4,6 +4,7 @@ import { domainApi } from "../../api/domain";
 import { RecordForm } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
+import { useUrlParam } from "../../hooks/useUrlParam";
 type Document = {
   id: string;
   name: string;
@@ -27,7 +28,7 @@ export function DocumentsPage({ familyId, childId }: { familyId: string; childId
   const refresh = useRefresh();
   const [uploading, setUploading] = useState<Document | "new" | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useUrlParam("documentSearch", "");
   const [error, setError] = useState("");
   async function open(id: string, versionId?: string) {
     setError("");
@@ -60,7 +61,7 @@ export function DocumentsPage({ familyId, childId }: { familyId: string; childId
       </div>
       <label className="search-field">
         Buscar por nome ou categoria
-        <input value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input value={search} onChange={(e) => setSearch(e.target.value, { replace: true })} />
       </label>
       {uploading && (
         <section className="panel editor">

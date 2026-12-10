@@ -7,6 +7,19 @@
  */
 :root,
 :root[data-theme="light"] {
+  --font-body: "DM Sans", Arial, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --control-height: 44px;
+  --focus-ring-width: 3px;
   --primary: #315a42;
   --primary-dark: #254833;
   --ink: #252e27;
@@ -24,6 +37,19 @@
 }
 
 :root[data-theme="dark"] {
+  --font-body: "DM Sans", Arial, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --control-height: 44px;
+  --focus-ring-width: 3px;
   --primary: #a4c8a7;
   --primary-dark: #bdd9bf;
   --ink: #edf0e8;

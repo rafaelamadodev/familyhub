@@ -1,4 +1,21 @@
 /* Resilience rules for user-generated content and feedback states. */
+.skip-link {
+  position: fixed;
+  z-index: 200;
+  top: 10px;
+  left: 10px;
+  padding: 10px 14px;
+  transform: translateY(-150%);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 .panel,
 .record-row,
 .dashboard-card,
@@ -36,6 +53,39 @@
 
 .app-toast {
   max-width: min(420px, calc(100vw - 32px));
+}
+
+.search-popover button.is-active {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-raised));
+}
+
+.async-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.async-state-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: async-state-spin 700ms linear infinite;
+}
+
+@keyframes async-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .async-state-spinner {
+    animation: none;
+  }
 }
 
 @media (max-width: 820px) {

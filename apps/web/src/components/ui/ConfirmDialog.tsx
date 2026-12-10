@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export function ConfirmDialog({
   title,
@@ -15,6 +15,16 @@ export function ConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void | Promise<void>;
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cancelRef.current?.focus();
+    return () => previousFocus.current?.focus();
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) onCancel();
@@ -22,6 +32,23 @@ export function ConfirmDialog({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, onCancel]);
+
+  const trapFocus = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab") return;
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input, select, textarea") ?? [],
+    );
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <div
@@ -35,6 +62,9 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
+        ref={dialogRef}
+        tabIndex={-1}
+        onKeyDown={trapFocus}
       >
         <span className="confirm-icon" aria-hidden="true">
           !
@@ -42,10 +72,10 @@ export function ConfirmDialog({
         <h2 id="confirm-title">{title}</h2>
         <p>{description}</p>
         <div className="confirm-actions">
-          <button className="button button-secondary" disabled={busy} onClick={onCancel}>
+          <button ref={cancelRef} type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>
             Manter
           </button>
-          <button className="button button-danger" disabled={busy} onClick={onConfirm}>
+          <button type="button" className="button button-danger" disabled={busy} onClick={onConfirm}>
             {busy ? "Excluindo…" : confirmLabel}
           </button>
         </div>

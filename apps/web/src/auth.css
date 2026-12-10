@@ -191,6 +191,27 @@
   width: 100%;
 }
 
+.auth-form {
+  margin-top: 18px;
+}
+
+.auth-secondary-link {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 6px;
+  color: #527766;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.auth-secondary-link:hover {
+  color: #263d35;
+  text-decoration: underline;
+}
+
 .auth-card .form-stack label {
   gap: 8px;
   color: #414657;

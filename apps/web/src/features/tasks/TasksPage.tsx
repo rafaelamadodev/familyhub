@@ -5,6 +5,7 @@ import { RecordForm, type Field, type Values } from "../../components/forms/Reco
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
 import { daysFromRule, weekdayOptions } from "../recurrence";
+import { useUrlParam } from "../../hooks/useUrlParam";
 
 export function TasksPage({
   familyId,
@@ -17,9 +18,9 @@ export function TasksPage({
   readOnly: boolean;
   focusedId?: string;
 }) {
-  const [status, setStatus] = useState("OPEN");
-  const [assignee, setAssignee] = useState("");
-  const [deadline, setDeadline] = useState("");
+  const [status, setStatus] = useUrlParam("status", "OPEN");
+  const [assignee, setAssignee] = useUrlParam("assignee", "");
+  const [deadline, setDeadline] = useUrlParam("deadline", "");
   const [editing, setEditing] = useState<Task | "new" | null>(null);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<

@@ -24,6 +24,7 @@ export function GlobalSearch({
 }) {
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const query = value.trim();
@@ -38,6 +39,7 @@ export function GlobalSearch({
     enabled: open && query.length >= 2,
     staleTime: 15_000,
   });
+  const resultItems = results.data?.results ?? [];
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -51,6 +53,9 @@ export function GlobalSearch({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [query]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
@@ -68,19 +73,35 @@ export function GlobalSearch({
       <input
         ref={input}
         value={value}
-        placeholder="Pesquisar..."
+        name="global-search"
+        autoComplete="off"
+        placeholder="Pesquisar…"
+        role="combobox"
         aria-label="Pesquisar tarefas, eventos e listas"
         aria-expanded={open}
+        aria-controls="global-search-results"
+        aria-autocomplete="list"
+        aria-activedescendant={activeIndex >= 0 ? `global-search-result-${activeIndex}` : undefined}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
           setValue(event.target.value);
           setOpen(true);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && results.data?.results[0]) {
-            onNavigate(results.data.results[0].route);
+          if (event.key === "ArrowDown" && resultItems.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((index) => (index + 1) % resultItems.length);
+          } else if (event.key === "ArrowUp" && resultItems.length) {
+            event.preventDefault();
+            setActiveIndex((index) => (index <= 0 ? resultItems.length - 1 : index - 1));
+          } else if (event.key === "Enter" && resultItems[activeIndex >= 0 ? activeIndex : 0]) {
+            const item = resultItems[activeIndex >= 0 ? activeIndex : 0];
+            onNavigate(item.route);
             setOpen(false);
             setValue("");
+          } else if (event.key === "Escape") {
+            setOpen(false);
           }
         }}
       />
@@ -92,7 +113,7 @@ export function GlobalSearch({
         <kbd>⌘ K</kbd>
       )}
       {open && (query.length >= 2 || query.length === 0) && (
-        <div className="search-popover" role="listbox" aria-label="Resultados da pesquisa">
+        <div id="global-search-results" className="search-popover" role="listbox" aria-label="Resultados da pesquisa" aria-live="polite">
           {query.length < 2 ? (
             <p>Pesquise tarefas, eventos e listas da família</p>
           ) : results.isPending ? (
@@ -102,10 +123,14 @@ export function GlobalSearch({
           ) : results.data.results.length === 0 ? (
             <p>Nenhum resultado encontrado.</p>
           ) : (
-            results.data.results.map((item) => (
+            resultItems.map((item, index) => (
               <button
                 key={`${item.type}-${item.id}`}
+                id={`global-search-result-${index}`}
                 role="option"
+                aria-selected={activeIndex === index}
+                className={activeIndex === index ? "is-active" : undefined}
+                onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => {
                   onNavigate(item.route);
                   setOpen(false);

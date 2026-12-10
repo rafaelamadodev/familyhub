@@ -5,6 +5,7 @@ import { RecordForm, type Field } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
 import { weekdayOptions } from "../recurrence";
+import { useUrlParam } from "../../hooks/useUrlParam";
 export function CalendarPage({
   familyId,
   timezone,
@@ -20,9 +21,14 @@ export function CalendarPage({
   const refresh = useRefresh();
   const members = useQuery({ queryKey: ["members", familyId], queryFn: () => domainApi.members(familyId) });
   const [editing, setEditing] = useState<FamilyEvent | "new" | null>(null);
-  const [view, setView] = useState("month");
-  const [month, setMonth] = useState(localDateTime(new Date().toISOString(), timezone).slice(0, 7));
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const defaultMonth = localDateTime(new Date().toISOString(), timezone).slice(0, 7);
+  const [viewParam, setViewParam] = useUrlParam("view", "month");
+  const [month, setMonth] = useUrlParam("month", defaultMonth);
+  const [selectedDayParam, setSelectedDayParam] = useUrlParam("day", "");
+  const view = viewParam === "agenda" ? "agenda" : "month";
+  const selectedDay = selectedDayParam || null;
+  const setView = (next: string) => setViewParam(next === "agenda" ? "agenda" : "month");
+  const setSelectedDay = (next: string | null) => setSelectedDayParam(next ?? "");
   const [error, setError] = useState("");
   useEffect(() => {
     const event = query.data?.find((item) => item.id === focusedId);
