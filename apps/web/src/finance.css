@@ -56,6 +56,11 @@
 .finance-table-row h3 { margin: 0; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .finance-table-row .actions { justify-content: flex-end; flex-wrap: wrap; }
 .finance-status-pill { width: max-content; padding: 4px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: color-mix(in srgb, currentColor 12%, transparent); }
+.finance-cell { width: 100%; min-width: 0; border: 1px solid transparent; border-radius: 6px; padding: 7px 6px; color: inherit; background: transparent; font: inherit; }
+.finance-cell:hover, .finance-cell:focus { border-color: var(--primary); background: color-mix(in srgb, var(--surface) 75%, white); }
+.finance-description-cell { font-weight: 700; }
+.finance-amount-cell { text-align: right; font-weight: 700; }
+.finance-status-cell { width: auto; font-size: .75rem; font-weight: 700; }
 .finance-table-footer { display: flex; justify-content: space-between; gap: 20px; padding: 14px 22px; color: var(--text-muted); background: var(--surface-subtle); }
 .finance-table-footer strong { color: var(--text); }
 .finance-status-planned { background: #fff5cf; border-color: #e5c65a; color: #6d5712; }
@@ -65,7 +70,12 @@
 @media (max-width: 700px) { .finance-sheet-heading { align-items: flex-start; flex-direction: column; } .finance-table-header { display: none; } .finance-table-row { min-width: 0; grid-template-columns: auto 1fr; gap: 8px 12px; padding: 16px; } .finance-table-row > div:first-of-type { grid-column: 1 / -1; } .finance-table-row .actions { grid-column: 1 / -1; justify-content: flex-start; } .finance-table-row > span:nth-of-type(2), .finance-table-row > span:nth-of-type(3), .finance-table-row > strong { grid-column: 2; } .finance-table-footer { padding: 14px 16px; } }
 
 @media (max-width: 700px) {
+  .finance-page .finance-summary-grid { grid-template-columns: 1fr; }
   .finance-summary-grid {
     grid-template-columns: 1fr;
   }
 }
+.finance-page { width: 100%; max-width: 1180px; margin: 0 auto; }
+.finance-page .page-heading { align-items: flex-end; }
+.finance-page .filters { padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 14px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.finance-page .finance-summary-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }

@@ -45,6 +45,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const [error, setError] = useState("");
   const confirm = useConfirm();
   const toast = useToast();
+  const saveCell = async (id: string, data: Record<string, unknown>) => {
+    try { await domainApi.update("finance", id, data); toast.success("Alteração salva", "A célula foi atualizada."); await refresh(); }
+    catch (saveError) { setError((saveError as Error).message); }
+  };
   const entries = query.data?.entries ?? [];
   const categories = useMemo(
     () => Array.from(new Set(entries.map((entry) => entry.category))).sort((a, b) => a.localeCompare(b, "pt-BR")),
@@ -117,7 +121,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
     { name: "notes", label: "Observações", type: "textarea" },
   ];
   return (
-    <>
+    <div className="finance-page">
       <div className="page-heading">
         <div>
           <p className="eyebrow">ORGANIZAÇÃO FINANCEIRA</p>
@@ -309,14 +313,14 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <div className="finance-table-header" role="row"><span>Status</span><span>Descrição</span><span>Categoria</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Ações</span></div>
           {filteredEntries.map((entry) => (
             <article className={`record-row finance-table-row finance-status-${entry.status.toLowerCase()}`} key={entry.id} role="row">
-              <span className="finance-status-pill">{statusLabel(entry.status)}</span>
+              <select className="finance-cell finance-status-cell" aria-label={`Situação de ${entry.description}`} defaultValue={entry.status} onChange={(event) => void saveCell(entry.id, { status: event.target.value, ...(event.target.value === "PAID" ? { paidAt: new Date().toISOString() } : {}) })}><option value="PLANNED">Prevista</option><option value="PAID">Paga</option><option value="CANCELLED">Cancelada</option></select>
               <div>
-                <h3>{entry.description}</h3>
+                <input className="finance-cell finance-description-cell" aria-label="Descrição" defaultValue={entry.description} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== entry.description) void saveCell(entry.id, { description: event.target.value.trim() }); }} />
               </div>
-              <span>{entry.category}</span>
-              <span>{entry.dueDate ? new Date(entry.dueDate).toLocaleDateString("pt-BR") : "—"}</span>
-              <span>{entry.kind === "INCOME" ? "Receita" : "Despesa"}{entry.recurrence === "MONTHLY" ? " · Mensal" : ""}</span>
-              <strong>{currency(Number(entry.amount))}</strong>
+              <input className="finance-cell" aria-label="Categoria" defaultValue={entry.category} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== entry.category) void saveCell(entry.id, { category: event.target.value.trim() }); }} />
+              <input className="finance-cell" aria-label="Vencimento" type="date" defaultValue={entry.dueDate?.slice(0, 10) ?? ""} onBlur={(event) => void saveCell(entry.id, { dueDate: event.target.value || null })} />
+              <select className="finance-cell" aria-label="Tipo" defaultValue={entry.kind} onChange={(event) => void saveCell(entry.id, { kind: event.target.value })}><option value="EXPENSE">Despesa</option><option value="INCOME">Receita</option></select>
+              <input className="finance-cell finance-amount-cell" aria-label="Valor" type="number" min="0.01" step="0.01" defaultValue={Number(entry.amount).toFixed(2)} onBlur={(event) => { const value = Number(event.target.value); if (value > 0 && value !== Number(entry.amount)) void saveCell(entry.id, { amount: value }); }} />
               <div className="actions">
                 <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
                 {entry.documentId && <button className="text-button" onClick={async () => { const result = await send<{ url: string }>(`/api/v1/finance/${entry.id}/receipt`, "GET"); window.open(result.url, "_blank", "noopener,noreferrer"); }}>Abrir comprovante</button>}
@@ -355,6 +359,6 @@ export function FinancePage({ familyId }: { familyId: string }) {
         {importing && <p className="muted" role="status">Importando lançamentos…</p>}
         <section className="panel finance-history-panel" aria-labelledby="finance-history-title"><h2 id="finance-history-title">Histórico financeiro</h2>{historyQuery.isPending ? <p className="muted">Carregando histórico…</p> : <div className="finance-history-list">{(historyQuery.data ?? []).slice(0, 12).map((item) => <div key={item.id}><span>{item.action.replace("FINANCE_", "").toLowerCase()}</span><small>{item.actor?.name ?? "Usuário"} · {new Date(item.createdAt).toLocaleString("pt-BR")}</small></div>)}</div>}</section>
       </AsyncState>
-    </>
+    </div>
   );
 }
