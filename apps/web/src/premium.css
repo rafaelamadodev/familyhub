@@ -1,22 +1,4 @@
-:root {
-  --primary: #5146e5;
-  --primary-dark: #342b9c;
-  --ink: #11152b;
-  --muted: #667085;
-  --line: #e6e8f0;
-  --violet-wash: #f1f2ff;
-}
-
 /* Identidade editorial: superfícies calmas, contraste refinado e movimento sutil. */
-:root {
-  --primary: #635bff;
-  --primary-dark: #4239c7;
-  --ink: #15182b;
-  --muted: #707892;
-  --line: #e4e6ef;
-  --page: #f6f7fb;
-  --surface: #fff;
-}
 body {
   background: var(--page);
 }

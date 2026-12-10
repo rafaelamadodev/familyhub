@@ -3,10 +3,6 @@
   font-family: "DM Sans", sans-serif;
   color: #1f2937;
   background: #f8f9fc;
-  --primary: #4f46e5;
-  --primary-dark: #3730a3;
-  --line: #e5e7eb;
-  --muted: #6b7280;
 }
 * {
   box-sizing: border-box;
