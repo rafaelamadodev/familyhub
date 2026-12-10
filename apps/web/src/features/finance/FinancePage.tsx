@@ -75,7 +75,6 @@ export function FinancePage({ familyId }: { familyId: string }) {
     },
     { paid: 0, planned: 0, active: 0, income: 0 },
   );
-  const statusLabel = (status: string) => (status === "PAID" ? "Paga" : status === "CANCELLED" ? "Cancelada" : "Prevista");
   const balance = totals.income - totals.active;
   const annualTotals = (annualQuery.data ?? []).reduce((summary, item) => ({ income: summary.income + item.income, expense: summary.expense + item.expense, balance: summary.balance + item.balance }), { income: 0, expense: 0, balance: 0 });
   const annualRows = useMemo(() => {
@@ -306,6 +305,21 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <div className="finance-annual-bars" aria-label="Gráfico anual de receitas e despesas">
             {annualRows.map((item) => { const max = Math.max(item.income, item.expense, 1); return <div className="finance-annual-bar" key={`bar-${item.month}`}><span>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><div className="finance-annual-bar-track"><i className="finance-annual-bar-income" style={{ width: `${(item.income / max) * 100}%` }} /><i className="finance-annual-bar-expense" style={{ width: `${(item.expense / max) * 100}%` }} /></div><b>{currency(item.balance)}</b></div>; })}
           </div>
+        </section>
+        <section className="panel finance-spreadsheet" aria-labelledby="finance-spreadsheet-title">
+          <div className="finance-sheet-heading"><div><p className="eyebrow">PLANILHA DO MÊS</p><h2 id="finance-spreadsheet-title">Lançamentos financeiros</h2></div><span className="finance-sheet-hint">Edite as células e use Tab para navegar</span></div>
+          <div className="finance-spreadsheet-scroll"><table><thead><tr><th scope="col">Situação</th><th scope="col">Descrição</th><th scope="col">Categoria</th><th scope="col">Vencimento</th><th scope="col">Tipo</th><th scope="col">Valor</th><th scope="col">Ações</th></tr></thead><tbody>
+            {filteredEntries.map((entry) => <tr className={`finance-spreadsheet-row finance-status-${entry.status.toLowerCase()}`} key={`sheet-${entry.id}`}>
+              <td><select aria-label={`Situação de ${entry.description}`} defaultValue={entry.status} onChange={(event) => void saveCell(entry.id, { status: event.target.value, ...(event.target.value === "PAID" ? { paidAt: new Date().toISOString() } : {}) })}><option value="PLANNED">Prevista</option><option value="PAID">Paga</option><option value="CANCELLED">Cancelada</option></select></td>
+              <td><input aria-label="Descrição" defaultValue={entry.description} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== entry.description) void saveCell(entry.id, { description: event.target.value.trim() }); }} /></td>
+              <td><input aria-label="Categoria" defaultValue={entry.category} onBlur={(event) => { if (event.target.value.trim() && event.target.value !== entry.category) void saveCell(entry.id, { category: event.target.value.trim() }); }} /></td>
+              <td><input aria-label="Vencimento" type="date" defaultValue={entry.dueDate?.slice(0, 10) ?? ""} onBlur={(event) => void saveCell(entry.id, { dueDate: event.target.value || null })} /></td>
+              <td><select aria-label="Tipo" defaultValue={entry.kind} onChange={(event) => void saveCell(entry.id, { kind: event.target.value })}><option value="EXPENSE">Despesa</option><option value="INCOME">Receita</option></select></td>
+              <td><input className="finance-sheet-number" aria-label="Valor" type="number" min="0.01" step="0.01" defaultValue={Number(entry.amount).toFixed(2)} onBlur={(event) => { const value = Number(event.target.value); if (value > 0 && value !== Number(entry.amount)) void saveCell(entry.id, { amount: value }); }} /></td>
+              <td><button className="text-button" onClick={() => setEditing(entry)}>Detalhes</button><button className="danger-button" onClick={async () => { if (await confirm({ title: "Excluir lançamento?", description: "Esta linha será removida definitivamente.", confirmLabel: "Excluir lançamento" })) { await domainApi.remove("finance", entry.id); toast.success("Lançamento excluído", "A linha foi removida."); await refresh(); } }}>Excluir</button></td>
+            </tr>)}
+            {!filteredEntries.length && <tr><td colSpan={7}><div className="empty-state"><h2>{entries.length ? "Nenhum lançamento corresponde aos filtros" : "Nenhum lançamento neste mês"}</h2><p>{entries.length ? "Ajuste os filtros para continuar." : "Adicione a primeira receita ou despesa."}</p></div></td></tr>}
+          </tbody><tfoot><tr><td colSpan={5}>{filteredEntries.length} lançamento{filteredEntries.length === 1 ? "" : "s"}</td><td className="finance-sheet-number">{currency(balance)}</td><td>Saldo do mês</td></tr></tfoot></table></div>
         </section>
         <section className="panel finance-sheet" aria-labelledby="finance-sheet-title">
           <div className="finance-sheet-heading"><div><p className="eyebrow">LANÇAMENTOS DO MÊS</p><h2 id="finance-sheet-title">Controle financeiro</h2></div><span className="finance-sheet-hint">Use Editar para alterar uma linha</span></div>
