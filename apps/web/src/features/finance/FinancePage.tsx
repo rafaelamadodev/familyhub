@@ -24,6 +24,7 @@ type Entry = {
 type Budget = { id: string; category: string; month: string; amount: string; spent: number };
 type AnnualSummary = { month: string; income: number; expense: number; balance: number; count: number };
 type FinanceHistory = { id: string; action: string; createdAt: string; actor: { name: string } | null };
+type FinanceMatrix = { months: string[]; rows: { kind: "INCOME" | "EXPENSE"; category: string; values: number[] }[] };
 const currency = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function FinancePage({ familyId }: { familyId: string }) {
   const [month, setMonth] = useUrlParam("financeMonth", new Date().toISOString().slice(0, 7));
@@ -36,6 +37,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const budgetsQuery = useFamilyData<Budget[]>("finance/budgets", familyId, "&month=" + month);
   const annualQuery = useFamilyData<AnnualSummary[]>("finance/summary", familyId, "&year=" + year);
   const historyQuery = useFamilyData<FinanceHistory[]>("finance/history", familyId);
+  const matrixQuery = useFamilyData<FinanceMatrix>("finance/matrix", familyId, "&year=" + year);
   const refresh = useRefresh();
   const [editing, setEditing] = useState<Entry | "new" | "new-income" | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -320,6 +322,13 @@ export function FinancePage({ familyId }: { familyId: string }) {
             </tr>)}
             {!filteredEntries.length && <tr><td colSpan={7}><div className="empty-state"><h2>{entries.length ? "Nenhum lançamento corresponde aos filtros" : "Nenhum lançamento neste mês"}</h2><p>{entries.length ? "Ajuste os filtros para continuar." : "Adicione a primeira receita ou despesa."}</p></div></td></tr>}
           </tbody><tfoot><tr><td colSpan={5}>{filteredEntries.length} lançamento{filteredEntries.length === 1 ? "" : "s"}</td><td className="finance-sheet-number">{currency(balance)}</td><td>Saldo do mês</td></tr></tfoot></table></div>
+        </section>
+        <section className="finance-matrix" aria-labelledby="finance-matrix-title">
+          <div className="finance-matrix-heading"><div><p className="eyebrow">PLANEJAMENTO ANUAL</p><h2 id="finance-matrix-title">Planilha financeira</h2></div><span>{year} · valores por categoria e mês</span></div>
+          <div className="finance-matrix-scroll"><table><thead><tr><th>Categoria</th>{(matrixQuery.data?.months ?? []).map((item) => <th key={item}>{new Date(`${item}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</th>)}<th>Total</th></tr></thead><tbody>
+            {(matrixQuery.data?.rows ?? []).map((row) => <tr className={row.kind === "INCOME" ? "finance-matrix-income" : "finance-matrix-expense"} key={`${row.kind}-${row.category}`}><th><span>{row.kind === "INCOME" ? "Entrada" : "Saída"}</span>{row.category}</th>{row.values.map((value, index) => <td key={`${row.category}-${index}`}>{value ? currency(value) : "—"}</td>)}<td className="finance-matrix-total">{currency(row.values.reduce((sum, value) => sum + value, 0))}</td></tr>)}
+            {!matrixQuery.isPending && !matrixQuery.data?.rows.length && <tr><td colSpan={14}>Nenhum lançamento no ano selecionado.</td></tr>}
+          </tbody></table></div>
         </section>
         <section className="panel finance-sheet" aria-labelledby="finance-sheet-title">
           <div className="finance-sheet-heading"><div><p className="eyebrow">LANÇAMENTOS DO MÊS</p><h2 id="finance-sheet-title">Controle financeiro</h2></div><span className="finance-sheet-hint">Use Editar para alterar uma linha</span></div>

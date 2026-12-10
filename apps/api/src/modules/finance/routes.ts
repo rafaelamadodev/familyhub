@@ -103,6 +103,20 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
       return { month, income, expense, balance: income - expense, count: rows.length };
     });
   });
+  app.get("/api/v1/finance/matrix", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { familyId, year } = familyQuery.extend({ year: z.string().regex(/^\d{4}$/) }).parse(request.query);
+    await membership(user.id, familyId, false, "finance");
+    const start = new Date(`${year}-01-01T00:00:00Z`);
+    const end = new Date(`${Number(year) + 1}-01-01T00:00:00Z`);
+    const entries = await db.financialEntry.findMany({ where: { familyId, competence: { gte: start, lt: end }, status: { not: "CANCELLED" } } });
+    const categories = Array.from(new Set(entries.map((entry) => `${entry.kind}:${entry.category}`))).sort();
+    const currentYear = new Date().getUTCFullYear() === Number(year);
+    const firstMonth = currentYear ? new Date().getUTCMonth() : 0;
+    const indexes = Array.from({ length: 12 }, (_, offset) => (firstMonth + offset) % 12);
+    return { months: indexes.map((index) => `${year}-${String(index + 1).padStart(2, "0")}`), rows: categories.map((key) => { const [kind, category] = key.split(":"); return { kind, category, values: indexes.map((index) => entries.filter((entry) => entry.kind === kind && entry.category === category && entry.competence.getUTCMonth() === index).reduce((sum, entry) => sum + Number(entry.amount), 0)) }; }) };
+  });
   app.get("/api/v1/finance/budgets", async (request) => {
     const user = await requireUser(request);
     verified(user);

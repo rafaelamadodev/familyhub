@@ -109,6 +109,22 @@
 .finance-page .filters label { display: flex; align-items: center; gap: 6px; font-size: .76rem; }
 .finance-page .filters label > input, .finance-page .filters label > select { height: 34px; padding: 5px 8px; }
 .finance-page .finance-spreadsheet { margin-top: 14px; border: 1px solid var(--border-subtle); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }
+.finance-page .finance-spreadsheet { display: none; }
+.finance-matrix { margin-top: 14px; border: 1px solid var(--border-subtle); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.finance-matrix-heading { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); }
+.finance-matrix-heading h2 { margin: 0; font-size: 1rem; }
+.finance-matrix-heading > span { color: var(--text-muted); font-size: .8rem; }
+.finance-matrix-scroll { overflow: auto; max-height: 68vh; }
+.finance-matrix table { min-width: 1120px; width: 100%; border-collapse: collapse; table-layout: fixed; }
+.finance-matrix th, .finance-matrix td { padding: 8px 10px; border-right: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.finance-matrix thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-subtle); color: var(--text-muted); text-transform: uppercase; font-size: .7rem; }
+.finance-matrix thead th:first-child, .finance-matrix tbody th { position: sticky; left: 0; z-index: 2; text-align: left; background: var(--surface); }
+.finance-matrix thead th:first-child { z-index: 4; background: var(--surface-subtle); width: 190px; }
+.finance-matrix tbody th { font-weight: 600; }
+.finance-matrix tbody th span { display: block; color: var(--text-muted); font-size: .65rem; font-weight: 500; text-transform: uppercase; }
+.finance-matrix-income td { background: color-mix(in srgb, #b9dec4 25%, var(--surface)); }
+.finance-matrix-expense td { background: color-mix(in srgb, #f1d19a 22%, var(--surface)); }
+.finance-matrix-total { font-weight: 800; }
 .finance-page .finance-sheet-heading { padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); }
 .finance-page .finance-sheet-heading h2 { font-size: 1rem; }
 .finance-spreadsheet table { border-collapse: collapse; }
