@@ -152,6 +152,7 @@ model Family {
   healthRecords            HealthRecord[]
   documents                Document[]
   finances                 FinancialEntry[]
+  financeBudgets           FinancialBudget[]
   growthRecords            GrowthRecord[]
   audits                   AuditLog[]
   invites                  FamilyInvite[]
@@ -388,6 +389,20 @@ model FinancialEntry {
 
   @@index([familyId, competence, status])
   @@index([familyId, kind, competence])
+}
+
+model FinancialBudget {
+  id          String   @id @default(uuid())
+  familyId    String
+  category    String
+  month       DateTime
+  amount      Decimal  @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, category, month])
+  @@index([familyId, month])
 }
 
 model AuditLog {

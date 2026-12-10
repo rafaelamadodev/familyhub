@@ -16,3 +16,5 @@ GoogleService-Info.plist
 firebase-service-account*.json
 apps/api/generated/
 backups/
+
+.vercel

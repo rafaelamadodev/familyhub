@@ -27,7 +27,51 @@ const fields = z
   .strict();
 const monthDate = (value: string) => new Date(value + "-01T00:00:00Z");
 const dayDate = (value: string | null | undefined) => value ? new Date(value + "T00:00:00Z") : value;
+const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const budgetFields = z.object({
+  familyId: z.string().uuid(),
+  category: z.string().trim().min(1).max(80),
+  month: monthSchema,
+  amount: z.number().positive().max(999999999).multipleOf(0.01),
+}).strict();
 export async function registerFinanceRoutes(app: FastifyInstance) {
+  app.get("/api/v1/finance/budgets", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { familyId, month } = familyQuery.extend({ month: monthSchema }).parse(request.query);
+    await membership(user.id, familyId, false, "finance");
+    const start = monthDate(month);
+    const [budgets, entries] = await db.$transaction([
+      db.financialBudget.findMany({ where: { familyId, month: start }, orderBy: { category: "asc" } }),
+      db.financialEntry.findMany({ where: { familyId, competence: start, kind: "EXPENSE", status: { not: "CANCELLED" } } }),
+    ]);
+    return budgets.map((budget) => ({
+      ...budget,
+      spent: entries.filter((entry) => entry.category === budget.category).reduce((sum, entry) => sum + Number(entry.amount), 0),
+    }));
+  });
+  app.post("/api/v1/finance/budgets", async (request, reply) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { familyId, month, ...data } = budgetFields.parse(request.body);
+    await membership(user.id, familyId, true, "finance");
+    const budget = await db.financialBudget.upsert({
+      where: { familyId_category_month: { familyId, category: data.category, month: monthDate(month) } },
+      update: { amount: data.amount },
+      create: { ...data, familyId, month: monthDate(month) },
+    });
+    return reply.code(201).send(budget);
+  });
+  app.delete("/api/v1/finance/budgets/:id", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { id } = idParams.parse(request.params);
+    const budget = await db.financialBudget.findUnique({ where: { id } });
+    if (!budget) throw new HttpError(404, "Orçamento não encontrado");
+    await membership(user.id, budget.familyId, true, "finance");
+    await db.financialBudget.delete({ where: { id } });
+    return { message: "Orçamento excluído" };
+  });
   app.get("/api/v1/finance", async (request) => {
     const user = await requireUser(request);
     verified(user);

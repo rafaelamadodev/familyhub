@@ -23,9 +23,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const [month, setMonth] = useUrlParam("financeMonth", new Date().toISOString().slice(0, 7));
   const [statusFilter, setStatusFilter] = useUrlParam("financeStatus", "ALL");
   const [categoryFilter, setCategoryFilter] = useUrlParam("financeCategory", "ALL");
+  const [kindFilter, setKindFilter] = useUrlParam("financeKind", "ALL");
   const query = useFamilyData<{ entries: Entry[]; total: number }>("finance", familyId, "&month=" + month);
   const refresh = useRefresh();
-  const [editing, setEditing] = useState<Entry | "new" | null>(null);
+  const [editing, setEditing] = useState<Entry | "new" | "new-income" | null>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const entries = query.data?.entries ?? [];
@@ -34,7 +35,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
     [entries],
   );
   const filteredEntries = entries.filter(
-    (entry) => (statusFilter === "ALL" || entry.status === statusFilter) && (categoryFilter === "ALL" || entry.category === categoryFilter),
+    (entry) =>
+      (statusFilter === "ALL" || entry.status === statusFilter) &&
+      (categoryFilter === "ALL" || entry.category === categoryFilter) &&
+      (kindFilter === "ALL" || entry.kind === kindFilter),
   );
   const totals = entries.reduce(
     (summary, entry) => {
@@ -51,6 +55,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
     { paid: 0, planned: 0, active: 0, income: 0 },
   );
   const statusLabel = (status: string) => (status === "PAID" ? "Paga" : status === "CANCELLED" ? "Cancelada" : "Prevista");
+  const balance = totals.income - totals.active;
   const fields: Field[] = [
     { name: "description", label: "Descrição", required: true },
     { name: "amount", label: "Valor (R$)", type: "number", required: true, min: 0.01, step: "0.01" },
@@ -94,9 +99,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <h1>Contas da família</h1>
           <p className="subtitle">Registre valores e categorias. Não informe números de cartão ou CVV.</p>
         </div>
-        <button className="button button-primary" onClick={() => setEditing("new")}>
-          ＋ Nova conta
-        </button>
+        <div className="actions">
+          <button className="button button-secondary" onClick={() => setEditing("new-income")}>＋ Adicionar renda</button>
+          <button className="button button-primary" onClick={() => setEditing("new")}>＋ Nova despesa</button>
+        </div>
       </div>
       <div className="filters">
         <label>
@@ -125,6 +131,14 @@ export function FinancePage({ familyId }: { familyId: string }) {
             {categories.map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
         </label>
+        <label>
+          Tipo
+          <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+            <option value="ALL">Receitas e despesas</option>
+            <option value="INCOME">Receitas</option>
+            <option value="EXPENSE">Despesas</option>
+          </select>
+        </label>
         <button className="text-button" onClick={() => setExporting(!exporting)}>
           Exportar dados
         </button>
@@ -133,10 +147,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
         <section className="panel editor">
           <RecordForm
             fields={fields}
-            key={editing === "new" ? "new" : editing.id}
+            key={typeof editing === "string" ? editing : editing.id}
             initial={
-              editing === "new"
-                ? { competence: month, kind: "EXPENSE", status: "PLANNED" }
+              typeof editing === "string"
+                ? { competence: month, kind: editing === "new-income" ? "INCOME" : "EXPENSE", status: "PLANNED" }
                 : {
                     description: editing.description,
                     amount: Number(editing.amount),
@@ -152,7 +166,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
             onCancel={() => setEditing(null)}
             onSubmit={async (values) => {
               const body = { ...values, recurrence: values.recurrence || null, dueDate: values.dueDate || null, notes: values.notes || null };
-              if (editing === "new") await domainApi.create("finance", { ...body, familyId });
+              if (editing === "new" || editing === "new-income") await domainApi.create("finance", { ...body, familyId });
               else await domainApi.update("finance", editing.id, body);
               setEditing(null);
               await refresh();
@@ -194,6 +208,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <article className="summary finance-summary-paid"><span>Pago</span><strong>{currency(totals.paid)}</strong><small>Contas quitadas</small></article>
           <article className="summary finance-summary-open"><span>Em aberto</span><strong>{currency(totals.planned)}</strong><small>Contas previstas</small></article>
           <article className="summary finance-summary-income"><span>Receitas</span><strong>{currency(totals.income)}</strong><small>Entradas previstas e recebidas</small></article>
+          <article className={`summary ${balance >= 0 ? "mint" : "finance-summary-open"}`}><span>Saldo projetado</span><strong>{currency(balance)}</strong><small>Receitas menos despesas ativas</small></article>
         </section>
         <div className="record-list">
           {filteredEntries.map((entry) => (
@@ -203,6 +218,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
                 <p>
                   {entry.kind === "INCOME" ? "Receita" : "Despesa"} · {entry.category} · {statusLabel(entry.status)}
                 </p>
+                <small>
+                  {entry.dueDate ? `Vencimento: ${new Date(entry.dueDate).toLocaleDateString("pt-BR")}` : "Sem vencimento"}
+                  {entry.recurrence === "MONTHLY" ? " · Repete mensalmente" : ""}
+                </small>
                 <b>{currency(Number(entry.amount))}</b>
               </div>
               <div className="actions">
