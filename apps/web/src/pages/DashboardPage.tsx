@@ -12,6 +12,8 @@ type Dashboard = {
   eventCount: number;
   shoppingCount: number;
   financeTotal: number | null;
+  financeIncome: number | null;
+  financeDueSoon: { id: string; description: string; amount: string; dueDate: string | null; kind: string }[];
   tasks: Task[];
   events: FamilyEvent[];
   lists: { id: string; name: string; _count: { items: number } }[];
@@ -203,13 +205,13 @@ export function DashboardPage({
                       <Icon name="finance" />
                     </span>
                     <span className="stat-copy">
-                      <small>Contas do mês</small>
+                      <small>Despesas do mês</small>
                       <strong>
                         {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
                           query.data.financeTotal,
                         )}
                       </strong>
-                      <span>total previsto</span>
+                      <span>despesas previstas</span>
                     </span>
                   </button>
                 )}
@@ -217,6 +219,13 @@ export function DashboardPage({
 
               {complete.error && (
                 <ErrorNotice title="Não foi possível concluir a tarefa" message={complete.error.message} />
+              )}
+              {query.data.financeDueSoon.length > 0 && (
+                <section className="dashboard-note finance-alert" aria-label="Contas próximas do vencimento">
+                  <strong>Contas vencendo nos próximos 7 dias</strong>
+                  <span>{query.data.financeDueSoon.map((entry) => entry.description).join(" · ")}</span>
+                  <button className="dashboard-link" onClick={() => onNavigate("Financeiro")}>Ver financeiro</button>
+                </section>
               )}
 
               <section className="dashboard-panels">

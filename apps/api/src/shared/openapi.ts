@@ -130,6 +130,11 @@ const definitions: Array<[string, string, string]> = [
   ["patch", "/api/v1/finance/{id}", "Update a finance entry."],
   ["delete", "/api/v1/finance/{id}", "Delete a finance entry."],
   ["post", "/api/v1/finance/export", "Export authorized family finance data."],
+  ["get", "/api/v1/finance/history", "List the finance audit history."],
+  ["post", "/api/v1/finance/{id}/duplicate", "Duplicate a finance entry."],
+  ["post", "/api/v1/finance/import", "Import finance entries from CSV."],
+  ["post", "/api/v1/finance/{id}/receipt", "Attach a private receipt to a finance entry."],
+  ["get", "/api/v1/finance/{id}/receipt", "Generate a short-lived private receipt URL."],
 ];
 
 export const openApiDocument = {

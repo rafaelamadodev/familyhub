@@ -365,6 +365,7 @@ model Document {
   holder       String?
   documentDate DateTime?
   versions     DocumentVersion[]
+  financialEntry FinancialEntry?
 
   @@index([familyId, category])
 }
@@ -381,11 +382,13 @@ model FinancialEntry {
   dueDate      DateTime?
   paidAt       DateTime?
   notes        String?
+  documentId   String?          @unique
   recurrence   String?
   occurrenceOf String?         @unique
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   family       Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  document     Document?        @relation(fields: [documentId], references: [id], onDelete: SetNull)
 
   @@index([familyId, competence, status])
   @@index([familyId, kind, competence])

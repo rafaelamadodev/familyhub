@@ -16,18 +16,28 @@ type Entry = {
   dueDate?: string | null;
   paidAt?: string | null;
   notes?: string | null;
+  documentId?: string | null;
   recurrence: string | null;
 };
+type Budget = { id: string; category: string; month: string; amount: string; spent: number };
+type AnnualSummary = { month: string; income: number; expense: number; balance: number; count: number };
 const currency = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function FinancePage({ familyId }: { familyId: string }) {
   const [month, setMonth] = useUrlParam("financeMonth", new Date().toISOString().slice(0, 7));
   const [statusFilter, setStatusFilter] = useUrlParam("financeStatus", "ALL");
   const [categoryFilter, setCategoryFilter] = useUrlParam("financeCategory", "ALL");
   const [kindFilter, setKindFilter] = useUrlParam("financeKind", "ALL");
+  const [search, setSearch] = useUrlParam("financeSearch", "");
+  const [year] = useUrlParam("financeYear", month.slice(0, 4));
   const query = useFamilyData<{ entries: Entry[]; total: number }>("finance", familyId, "&month=" + month);
+  const budgetsQuery = useFamilyData<Budget[]>("finance/budgets", familyId, "&month=" + month);
+  const annualQuery = useFamilyData<AnnualSummary[]>("finance/summary", familyId, "&year=" + year);
   const refresh = useRefresh();
   const [editing, setEditing] = useState<Entry | "new" | "new-income" | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [budgeting, setBudgeting] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const entries = query.data?.entries ?? [];
   const categories = useMemo(
@@ -38,8 +48,9 @@ export function FinancePage({ familyId }: { familyId: string }) {
     (entry) =>
       (statusFilter === "ALL" || entry.status === statusFilter) &&
       (categoryFilter === "ALL" || entry.category === categoryFilter) &&
-      (kindFilter === "ALL" || entry.kind === kindFilter),
-  );
+      (kindFilter === "ALL" || entry.kind === kindFilter) &&
+      (!search.trim() || `${entry.description} ${entry.category} ${entry.notes ?? ""}`.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR"))),
+  ).sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
   const totals = entries.reduce(
     (summary, entry) => {
       const amount = Number(entry.amount);
@@ -56,6 +67,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
   );
   const statusLabel = (status: string) => (status === "PAID" ? "Paga" : status === "CANCELLED" ? "Cancelada" : "Prevista");
   const balance = totals.income - totals.active;
+  const annualTotals = (annualQuery.data ?? []).reduce((summary, item) => ({ income: summary.income + item.income, expense: summary.expense + item.expense, balance: summary.balance + item.balance }), { income: 0, expense: 0, balance: 0 });
   const fields: Field[] = [
     { name: "description", label: "Descrição", required: true },
     { name: "amount", label: "Valor (R$)", type: "number", required: true, min: 0.01, step: "0.01" },
@@ -105,6 +117,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
         </div>
       </div>
       <div className="filters">
+        <label className="finance-search-field">
+          Buscar
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Descrição ou categoria" />
+        </label>
         <label>
           Competência
           <input
@@ -142,6 +158,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
         <button className="text-button" onClick={() => setExporting(!exporting)}>
           Exportar dados
         </button>
+        <label className="text-button">
+          Importar CSV
+          <input type="file" accept=".csv,text/csv" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; setImporting(true); try { await send("/api/v1/finance/import", "POST", { familyId, csv: await file.text() }); await refresh(); } finally { setImporting(false); event.target.value = ""; } }} />
+        </label>
       </div>
       {editing && (
         <section className="panel editor">
@@ -201,6 +221,27 @@ export function FinancePage({ familyId }: { familyId: string }) {
           />
         </section>
       )}
+      {budgeting && (
+        <section className="panel editor">
+          <h2>Definir orçamento do mês</h2>
+          <p className="subtitle">Crie ou atualize o limite de uma categoria para {month}.</p>
+          <RecordForm
+            fields={[
+              { name: "category", label: "Categoria", required: true },
+              { name: "amount", label: "Limite (R$)", type: "number", required: true, min: 0.01, step: "0.01" },
+            ]}
+            initial={editingBudget ? { category: editingBudget.category, amount: Number(editingBudget.amount) } : { amount: 0 }}
+            submitLabel="Salvar orçamento"
+            onCancel={() => setBudgeting(false)}
+            onSubmit={async (values) => {
+              await domainApi.create("finance/budgets", { ...values, amount: Number(values.amount), month, familyId });
+              setBudgeting(false);
+              setEditingBudget(null);
+              await refresh();
+            }}
+          />
+        </section>
+      )}
       {error && <p className="form-error">{error}</p>}
       <AsyncState pending={query.isPending} error={query.error} retry={query.refetch}>
         <section className="finance-summary-grid" aria-label="Resumo financeiro do mês">
@@ -209,6 +250,40 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <article className="summary finance-summary-open"><span>Em aberto</span><strong>{currency(totals.planned)}</strong><small>Contas previstas</small></article>
           <article className="summary finance-summary-income"><span>Receitas</span><strong>{currency(totals.income)}</strong><small>Entradas previstas e recebidas</small></article>
           <article className={`summary ${balance >= 0 ? "mint" : "finance-summary-open"}`}><span>Saldo projetado</span><strong>{currency(balance)}</strong><small>Receitas menos despesas ativas</small></article>
+        </section>
+        <section className="panel finance-budget-panel" aria-labelledby="finance-budget-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">PLANEJAMENTO</p>
+              <h2 id="finance-budget-title">Orçamento por categoria</h2>
+            </div>
+            <button className="button button-secondary" onClick={() => { setEditingBudget(null); setBudgeting(true); }}>＋ Definir limite</button>
+          </div>
+          {budgetsQuery.isPending && <p className="muted">Carregando orçamentos…</p>}
+          {!budgetsQuery.isPending && !budgetsQuery.data?.length && <p className="muted">Nenhum limite definido para este mês.</p>}
+          <div className="finance-budget-list">
+            {(budgetsQuery.data ?? []).map((budget) => {
+              const remaining = Number(budget.amount) - Number(budget.spent);
+              const percentage = Math.min(100, Math.round((Number(budget.spent) / Number(budget.amount)) * 100));
+              return (
+                <article className="finance-budget-row" key={budget.id}>
+                  <div className="finance-budget-copy"><strong>{budget.category}</strong><span>{currency(Number(budget.spent))} de {currency(Number(budget.amount))}</span></div>
+                  <div className="finance-budget-track" aria-label={`${percentage}% do orçamento utilizado`}><span style={{ width: `${percentage}%` }} /></div>
+                  <small className={remaining < 0 ? "form-error" : "muted"}>{remaining >= 0 ? `${currency(remaining)} disponíveis` : `${currency(Math.abs(remaining))} acima do limite`}</small>
+                  <div className="actions"><button className="text-button" onClick={() => { setEditingBudget(budget); setBudgeting(true); }}>Editar</button><button className="danger-button" onClick={async () => { if (confirm("Excluir este orçamento?")) { await domainApi.remove("finance/budgets", budget.id); await refresh(); } }}>Excluir</button></div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+        <section className="panel finance-annual-panel" aria-labelledby="finance-annual-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">ACOMPANHAMENTO</p><h2 id="finance-annual-title">Visão de {year}</h2></div>
+            <div className="finance-annual-totals"><span>Receitas <strong>{currency(annualTotals.income)}</strong></span><span>Despesas <strong>{currency(annualTotals.expense)}</strong></span><span>Saldo <strong>{currency(annualTotals.balance)}</strong></span></div>
+          </div>
+          <div className="finance-annual-list">
+            {(annualQuery.data ?? []).map((item) => <div className="finance-annual-row" key={item.month}><strong>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "long" })}</strong><span>{currency(item.income)}</span><span>{currency(item.expense)}</span><b className={item.balance < 0 ? "form-error" : ""}>{currency(item.balance)}</b></div>)}
+          </div>
         </section>
         <div className="record-list">
           {filteredEntries.map((entry) => (
@@ -225,6 +300,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
                 <b>{currency(Number(entry.amount))}</b>
               </div>
               <div className="actions">
+                <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
+                {entry.documentId && <button className="text-button" onClick={async () => { const result = await send<{ url: string }>(`/api/v1/finance/${entry.id}/receipt`, "GET"); window.open(result.url, "_blank", "noopener,noreferrer"); }}>Abrir comprovante</button>}
+                <button className="text-button" onClick={async () => { await send(`/api/v1/finance/${entry.id}/duplicate`, "POST", {}); await refresh(); }}>Duplicar</button>
+                {entry.status !== "PAID" && entry.status !== "CANCELLED" && <button className="text-button" onClick={async () => { await domainApi.update("finance", entry.id, { status: "PAID", paidAt: new Date().toISOString() }); await refresh(); }}>Marcar como paga</button>}
                 <button className="text-button" onClick={() => setEditing(entry)}>
                   Editar / pagar
                 </button>
@@ -252,6 +331,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
             </div>
           )}
         </div>
+        {importing && <p className="muted" role="status">Importando lançamentos…</p>}
       </AsyncState>
     </>
   );

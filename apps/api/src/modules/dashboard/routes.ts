@@ -28,7 +28,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
     return db.$transaction(
       async (tx) => {
         if (canViewFinance) await audit(tx, user.id, familyId, "FINANCE_SUMMARY_READ", "FinancialEntry");
-        const [tasks, todayCount, overdueCount, events, eventCount, lists, finance] = await Promise.all([
+        const [tasks, todayCount, overdueCount, events, eventCount, lists, financeExpense, financeIncome, financeDueSoon] = await Promise.all([
           tx.task.findMany({
             where: { familyId, status: "OPEN", dueAt: { lt: end } },
             include: { assignee: { select: { id: true, name: true } } },
@@ -54,11 +54,25 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
                 where: {
                   familyId,
                   competence: new Date(`${date.slice(0, 7)}-01T00:00:00.000Z`),
+                  kind: "EXPENSE",
                   status: { not: "CANCELLED" },
                 },
                 _sum: { amount: true },
               })
             : Promise.resolve(null),
+          canViewFinance
+            ? tx.financialEntry.aggregate({
+                where: { familyId, competence: new Date(`${date.slice(0, 7)}-01T00:00:00.000Z`), kind: "INCOME", status: { not: "CANCELLED" } },
+                _sum: { amount: true },
+              })
+            : Promise.resolve(null),
+          canViewFinance
+            ? tx.financialEntry.findMany({
+                where: { familyId, status: "PLANNED", dueDate: { gte: new Date(), lt: new Date(Date.now() + 7 * 86400_000) } },
+                select: { id: true, description: true, amount: true, dueDate: true, kind: true },
+                orderBy: { dueDate: "asc" }, take: 10,
+              })
+            : Promise.resolve([]),
         ]);
         return {
           timezone: family.timezone,
@@ -67,7 +81,9 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
           overdueCount,
           eventCount,
           shoppingCount: lists.reduce((sum, list) => sum + list._count.items, 0),
-          financeTotal: finance ? Number(finance._sum.amount ?? 0) : null,
+          financeTotal: financeExpense ? Number(financeExpense._sum.amount ?? 0) : null,
+          financeIncome: financeIncome ? Number(financeIncome._sum.amount ?? 0) : null,
+          financeDueSoon,
           tasks,
           events,
           lists,

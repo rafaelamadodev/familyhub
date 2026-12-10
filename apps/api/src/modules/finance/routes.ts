@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db.js";
+import { storeFile, fileUrl } from "../documents/storage.js";
 import { requireUser } from "../../plugins/auth.js";
 import {
   audit,
@@ -34,7 +35,63 @@ const budgetFields = z.object({
   month: monthSchema,
   amount: z.number().positive().max(999999999).multipleOf(0.01),
 }).strict();
+const receiptUpload = z.object({ filename: z.string().max(180), mime: z.enum(["application/pdf", "image/jpeg", "image/png"]), base64: z.string().max(14_000_000) });
 export async function registerFinanceRoutes(app: FastifyInstance) {
+  app.post("/api/v1/finance/:id/receipt", { bodyLimit: 15_000_000 }, async (request, reply) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { id } = idParams.parse(request.params);
+    const entry = await db.financialEntry.findUnique({ where: { id } });
+    if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+    await membership(user.id, entry.familyId, true, "finance");
+    const file = receiptUpload.parse(request.body);
+    const stored = await storeFile(file.base64, file.mime, file.filename);
+    try {
+      const result = await db.$transaction(async (tx) => {
+        const document = await tx.document.create({ data: { familyId: entry.familyId, name: file.filename, category: "FINANCE", ...stored } });
+        await tx.financialEntry.update({ where: { id }, data: { documentId: document.id } });
+        await audit(tx, user.id, entry.familyId, "FINANCE_RECEIPT_ATTACHED", "FinancialEntry", id);
+        return { documentId: document.id };
+      });
+      return reply.code(201).send(result);
+    } catch (error) {
+      await db.objectDeletionJob.create({ data: { objectKey: stored.objectKey } });
+      throw error;
+    }
+  });
+  app.get("/api/v1/finance/:id/receipt", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { id } = idParams.parse(request.params);
+    const entry = await db.financialEntry.findUnique({ where: { id }, include: { document: true } });
+    if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+    await membership(user.id, entry.familyId, false, "finance");
+    if (!entry.document) throw new HttpError(404, "Este lançamento não possui comprovante");
+    return { url: await fileUrl(entry.document.objectKey), expiresIn: 60 };
+  });
+  app.get("/api/v1/finance/history", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { familyId } = familyQuery.parse(request.query);
+    await membership(user.id, familyId, false, "finance");
+    return db.auditLog.findMany({ where: { familyId, entity: "FinancialEntry" }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, action: true, entityId: true, createdAt: true, actor: { select: { name: true } } } });
+  });
+  app.get("/api/v1/finance/summary", async (request) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { familyId, year } = familyQuery.extend({ year: z.string().regex(/^\d{4}$/) }).parse(request.query);
+    await membership(user.id, familyId, false, "finance");
+    const start = new Date(`${year}-01-01T00:00:00Z`);
+    const end = new Date(`${Number(year) + 1}-01-01T00:00:00Z`);
+    const entries = await db.financialEntry.findMany({ where: { familyId, competence: { gte: start, lt: end } }, orderBy: { competence: "asc" } });
+    return Array.from({ length: 12 }, (_, index) => {
+      const month = `${year}-${String(index + 1).padStart(2, "0")}`;
+      const rows = entries.filter((entry) => entry.competence.toISOString().slice(0, 7) === month && entry.status !== "CANCELLED");
+      const income = rows.filter((entry) => entry.kind === "INCOME").reduce((sum, entry) => sum + Number(entry.amount), 0);
+      const expense = rows.filter((entry) => entry.kind === "EXPENSE").reduce((sum, entry) => sum + Number(entry.amount), 0);
+      return { month, income, expense, balance: income - expense, count: rows.length };
+    });
+  });
   app.get("/api/v1/finance/budgets", async (request) => {
     const user = await requireUser(request);
     verified(user);
@@ -126,6 +183,34 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
       return entry;
     });
     return reply.code(201).send(result);
+  });
+  app.post("/api/v1/finance/:id/duplicate", async (request, reply) => {
+    const user = await requireUser(request);
+    verified(user);
+    const { id } = idParams.parse(request.params);
+    const original = await db.financialEntry.findUnique({ where: { id } });
+    if (!original) throw new HttpError(404, "Lançamento não encontrado");
+    await membership(user.id, original.familyId, true, "finance");
+    const entry = await db.financialEntry.create({ data: { familyId: original.familyId, description: original.description + " (cópia)", amount: original.amount, category: original.category, competence: original.competence, kind: original.kind, status: "PLANNED", dueDate: original.dueDate, notes: original.notes, recurrence: null } });
+    await audit(db, user.id, original.familyId, "FINANCE_DUPLICATED", "FinancialEntry", entry.id);
+    return reply.code(201).send(entry);
+  });
+  app.post("/api/v1/finance/import", async (request, reply) => {
+    const user = await requireUser(request);
+    verified(user);
+    const body = z.object({ familyId: z.string().uuid(), csv: z.string().max(1_000_000) }).parse(request.body);
+    await membership(user.id, body.familyId, true, "finance");
+    const lines = body.csv.split(/\r?\n/).filter(Boolean);
+    const rows = lines.slice(lines[0]?.toLowerCase().includes("descricao") ? 1 : 0);
+    const created = [];
+    for (const line of rows) {
+      const cells = line.split(",").map((cell) => cell.trim().replace(/^"|"$/g, ""));
+      if (cells.length < 4) continue;
+      const [description, amount, category, competence] = cells;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competence)) continue;
+      created.push(await db.financialEntry.create({ data: { familyId: body.familyId, description: description.slice(0, 180), amount: Math.abs(Number(amount.replace(".", "").replace(",", "."))), category: category.slice(0, 80), competence: monthDate(competence), kind: cells[4] === "INCOME" ? "INCOME" : "EXPENSE", status: "PLANNED" } }));
+    }
+    return reply.code(201).send({ imported: created.length });
   });
   app.patch("/api/v1/finance/:id", async (request) => {
     const user = await requireUser(request);
