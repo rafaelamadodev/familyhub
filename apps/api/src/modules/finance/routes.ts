@@ -17,11 +17,16 @@ const fields = z
     amount: z.number().positive().max(999999999).multipleOf(0.01),
     category: z.string().trim().min(1).max(80),
     competence: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    kind: z.enum(["EXPENSE", "INCOME"]).default("EXPENSE"),
     status: z.enum(["PLANNED", "PAID", "CANCELLED"]).default("PLANNED"),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    paidAt: z.string().datetime().nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
     recurrence: z.enum(["MONTHLY"]).nullable().optional(),
   })
   .strict();
 const monthDate = (value: string) => new Date(value + "-01T00:00:00Z");
+const dayDate = (value: string | null | undefined) => value ? new Date(value + "T00:00:00Z") : value;
 export async function registerFinanceRoutes(app: FastifyInstance) {
   app.get("/api/v1/finance", async (request) => {
     const user = await requireUser(request);
@@ -41,8 +46,11 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
         entries,
         total:
           entries
-            .filter((item) => item.status !== "CANCELLED")
+            .filter((item) => item.status !== "CANCELLED" && item.kind === "EXPENSE")
             .reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100,
+        incomeTotal: entries
+          .filter((item) => item.status !== "CANCELLED" && item.kind === "INCOME")
+          .reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100,
       };
     });
   });
@@ -55,7 +63,7 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
     await membership(user.id, familyId, true, "finance");
     const result = await db.$transaction(async (tx) => {
       const entry = await tx.financialEntry.create({
-        data: { ...body, familyId, competence: monthDate(competence) },
+        data: { ...body, familyId, competence: monthDate(competence), dueDate: dayDate(body.dueDate), paidAt: body.paidAt ? new Date(body.paidAt) : body.paidAt },
       });
       if (entry.status === "PAID" && entry.recurrence === "MONTHLY")
         await tx.financialEntry.create({
@@ -64,6 +72,7 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
             description: entry.description,
             amount: entry.amount,
             category: entry.category,
+            kind: entry.kind,
             recurrence: entry.recurrence,
             occurrenceOf: entry.id,
             competence: nextOccurrence(entry.competence, "MONTHLY", "UTC"),
@@ -85,7 +94,7 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
     return db.$transaction(async (tx) => {
       const count = await tx.financialEntry.updateMany({
         where: { id, updatedAt: original.updatedAt },
-        data: { ...body, competence: competence ? monthDate(competence) : undefined },
+        data: { ...body, competence: competence ? monthDate(competence) : undefined, dueDate: body.dueDate === undefined ? undefined : dayDate(body.dueDate), paidAt: body.paidAt === undefined || body.paidAt === null ? body.paidAt : new Date(body.paidAt) },
       });
       if (!count.count) throw new HttpError(409, "A conta foi alterada. Atualize a tela.");
       const entry = await tx.financialEntry.findUniqueOrThrow({ where: { id } });
@@ -98,6 +107,7 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
             description: entry.description,
             amount: entry.amount,
             category: entry.category,
+            kind: entry.kind,
             recurrence: entry.recurrence,
             occurrenceOf: id,
             competence: nextOccurrence(entry.competence, "MONTHLY", "UTC"),
@@ -145,9 +155,9 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
       .header("Content-Disposition", 'attachment; filename="financeiro.csv"')
       .send(
         [
-          "descricao,valor,categoria,competencia,status",
+          "descricao,valor,categoria,competencia,tipo,status,vencimento,pago_em,observacoes",
           ...records.map((row) =>
-            [row.description, row.amount, row.category, row.competence.toISOString().slice(0, 7), row.status]
+            [row.description, row.amount, row.category, row.competence.toISOString().slice(0, 7), row.kind, row.status, row.dueDate?.toISOString().slice(0, 10) ?? "", row.paidAt?.toISOString() ?? "", row.notes ?? ""]
               .map(escape)
               .join(","),
           ),

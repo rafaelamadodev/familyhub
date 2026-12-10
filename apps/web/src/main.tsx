@@ -18,6 +18,7 @@ import "./layout.css";
 import "./content.css";
 import "./controls.css";
 import "./lists.css";
+import "./finance.css";
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 2000 } } });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>

@@ -63,6 +63,11 @@ enum FinancialStatus {
   CANCELLED
 }
 
+enum FinancialKind {
+  EXPENSE
+  INCOME
+}
+
 model User {
   id                        String                     @id @default(uuid())
   name                      String
@@ -370,7 +375,11 @@ model FinancialEntry {
   amount       Decimal         @db.Decimal(12, 2)
   category     String
   competence   DateTime
+  kind         FinancialKind   @default(EXPENSE)
   status       FinancialStatus @default(PLANNED)
+  dueDate      DateTime?
+  paidAt       DateTime?
+  notes        String?
   recurrence   String?
   occurrenceOf String?         @unique
   createdAt    DateTime        @default(now())
@@ -378,6 +387,7 @@ model FinancialEntry {
   family       Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([familyId, competence, status])
+  @@index([familyId, kind, competence])
 }
 
 model AuditLog {
