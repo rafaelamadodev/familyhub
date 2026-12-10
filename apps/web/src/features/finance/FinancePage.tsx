@@ -21,6 +21,7 @@ type Entry = {
 };
 type Budget = { id: string; category: string; month: string; amount: string; spent: number };
 type AnnualSummary = { month: string; income: number; expense: number; balance: number; count: number };
+type FinanceHistory = { id: string; action: string; createdAt: string; actor: { name: string } | null };
 const currency = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export function FinancePage({ familyId }: { familyId: string }) {
   const [month, setMonth] = useUrlParam("financeMonth", new Date().toISOString().slice(0, 7));
@@ -32,6 +33,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const query = useFamilyData<{ entries: Entry[]; total: number }>("finance", familyId, "&month=" + month);
   const budgetsQuery = useFamilyData<Budget[]>("finance/budgets", familyId, "&month=" + month);
   const annualQuery = useFamilyData<AnnualSummary[]>("finance/summary", familyId, "&year=" + year);
+  const historyQuery = useFamilyData<FinanceHistory[]>("finance/history", familyId);
   const refresh = useRefresh();
   const [editing, setEditing] = useState<Entry | "new" | "new-income" | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -199,6 +201,8 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <RecordForm
             fields={[
               { name: "password", label: "Confirme sua senha", type: "password", required: true },
+              { name: "month", label: "Competência (opcional)", type: "month" },
+              { name: "category", label: "Categoria (opcional)" },
               {
                 name: "format",
                 label: "Formato",
@@ -209,12 +213,13 @@ export function FinancePage({ familyId }: { familyId: string }) {
                   { value: "csv", label: "CSV" },
                 ],
               },
+              { name: "kind", label: "Tipo (opcional)", type: "select", options: [{ value: "EXPENSE", label: "Despesas" }, { value: "INCOME", label: "Receitas" }] },
             ]}
             initial={{ format: "csv" }}
             submitLabel="Exportar"
             onCancel={() => setExporting(false)}
             onSubmit={async (values) => {
-              const result = await send("/api/v1/finance/export", "POST", { ...values, familyId });
+              const result = await send("/api/v1/finance/export", "POST", { ...values, familyId, month: values.month || undefined, category: values.category || undefined, kind: values.kind || undefined });
               downloadData(result, "financeiro." + values.format, values.format === "csv");
               setExporting(false);
             }}
@@ -284,6 +289,9 @@ export function FinancePage({ familyId }: { familyId: string }) {
           <div className="finance-annual-list">
             {(annualQuery.data ?? []).map((item) => <div className="finance-annual-row" key={item.month}><strong>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "long" })}</strong><span>{currency(item.income)}</span><span>{currency(item.expense)}</span><b className={item.balance < 0 ? "form-error" : ""}>{currency(item.balance)}</b></div>)}
           </div>
+          <div className="finance-annual-bars" aria-label="Gráfico anual de receitas e despesas">
+            {(annualQuery.data ?? []).map((item) => { const max = Math.max(item.income, item.expense, 1); return <div className="finance-annual-bar" key={`bar-${item.month}`}><span>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><div className="finance-annual-bar-track"><i className="finance-annual-bar-income" style={{ width: `${(item.income / max) * 100}%` }} /><i className="finance-annual-bar-expense" style={{ width: `${(item.expense / max) * 100}%` }} /></div><b>{currency(item.balance)}</b></div>; })}
+          </div>
         </section>
         <div className="record-list">
           {filteredEntries.map((entry) => (
@@ -302,6 +310,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
               <div className="actions">
                 <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
                 {entry.documentId && <button className="text-button" onClick={async () => { const result = await send<{ url: string }>(`/api/v1/finance/${entry.id}/receipt`, "GET"); window.open(result.url, "_blank", "noopener,noreferrer"); }}>Abrir comprovante</button>}
+                {entry.documentId && <button className="danger-button" onClick={async () => { if (confirm("Remover comprovante?")) { await send(`/api/v1/finance/${entry.id}/receipt`, "DELETE"); await refresh(); } }}>Remover comprovante</button>}
                 <button className="text-button" onClick={async () => { await send(`/api/v1/finance/${entry.id}/duplicate`, "POST", {}); await refresh(); }}>Duplicar</button>
                 {entry.status !== "PAID" && entry.status !== "CANCELLED" && <button className="text-button" onClick={async () => { await domainApi.update("finance", entry.id, { status: "PAID", paidAt: new Date().toISOString() }); await refresh(); }}>Marcar como paga</button>}
                 <button className="text-button" onClick={() => setEditing(entry)}>
@@ -332,6 +341,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
           )}
         </div>
         {importing && <p className="muted" role="status">Importando lançamentos…</p>}
+        <section className="panel finance-history-panel" aria-labelledby="finance-history-title"><h2 id="finance-history-title">Histórico financeiro</h2>{historyQuery.isPending ? <p className="muted">Carregando histórico…</p> : <div className="finance-history-list">{(historyQuery.data ?? []).slice(0, 12).map((item) => <div key={item.id}><span>{item.action.replace("FINANCE_", "").toLowerCase()}</span><small>{item.actor?.name ?? "Usuário"} · {new Date(item.createdAt).toLocaleString("pt-BR")}</small></div>)}</div>}</section>
       </AsyncState>
     </>
   );

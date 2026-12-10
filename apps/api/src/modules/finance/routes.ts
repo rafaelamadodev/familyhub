@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db.js";
 import { storeFile, fileUrl } from "../documents/storage.js";
+import { parseCsvLine, parseFinanceAmount } from "./rules.js";
 import { requireUser } from "../../plugins/auth.js";
 import {
   audit,
@@ -37,6 +38,16 @@ const budgetFields = z.object({
 }).strict();
 const receiptUpload = z.object({ filename: z.string().max(180), mime: z.enum(["application/pdf", "image/jpeg", "image/png"]), base64: z.string().max(14_000_000) });
 export async function registerFinanceRoutes(app: FastifyInstance) {
+  app.delete("/api/v1/finance/:id/receipt", async (request) => {
+    const user = await requireUser(request); verified(user);
+    const { id } = idParams.parse(request.params);
+    const entry = await db.financialEntry.findUnique({ where: { id }, include: { document: true } });
+    if (!entry) throw new HttpError(404, "Lançamento não encontrado");
+    await membership(user.id, entry.familyId, true, "finance");
+    if (!entry.document) throw new HttpError(404, "Comprovante não encontrado");
+    await db.$transaction(async (tx) => { await tx.objectDeletionJob.create({ data: { objectKey: entry.document!.objectKey } }); await tx.document.delete({ where: { id: entry.document!.id } }); await audit(tx, user.id, entry.familyId, "FINANCE_RECEIPT_DELETED", "FinancialEntry", id); });
+    return { message: "Comprovante removido" };
+  });
   app.post("/api/v1/finance/:id/receipt", { bodyLimit: 15_000_000 }, async (request, reply) => {
     const user = await requireUser(request);
     verified(user);
@@ -204,11 +215,11 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
     const rows = lines.slice(lines[0]?.toLowerCase().includes("descricao") ? 1 : 0);
     const created = [];
     for (const line of rows) {
-      const cells = line.split(",").map((cell) => cell.trim().replace(/^"|"$/g, ""));
+      const cells = parseCsvLine(line);
       if (cells.length < 4) continue;
       const [description, amount, category, competence] = cells;
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competence)) continue;
-      created.push(await db.financialEntry.create({ data: { familyId: body.familyId, description: description.slice(0, 180), amount: Math.abs(Number(amount.replace(".", "").replace(",", "."))), category: category.slice(0, 80), competence: monthDate(competence), kind: cells[4] === "INCOME" ? "INCOME" : "EXPENSE", status: "PLANNED" } }));
+      created.push(await db.financialEntry.create({ data: { familyId: body.familyId, description: description.slice(0, 180), amount: parseFinanceAmount(amount), category: category.slice(0, 80), competence: monthDate(competence), kind: cells[4] === "INCOME" ? "INCOME" : "EXPENSE", status: "PLANNED" } }));
     }
     return reply.code(201).send({ imported: created.length });
   });
@@ -262,15 +273,15 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
   app.post("/api/v1/finance/export", async (request, reply) => {
     const user = await requireUser(request);
     verified(user);
-    const { familyId, password, format } = familyQuery
-      .extend({ password: z.string().max(128), format: z.enum(["json", "csv"]) })
+    const { familyId, password, format, month, category, kind } = familyQuery
+      .extend({ password: z.string().max(128), format: z.enum(["json", "csv"]), month: monthSchema.optional(), category: z.string().max(80).optional(), kind: z.enum(["EXPENSE", "INCOME"]).optional() })
       .parse(request.body);
     const { verifySecret } = await import("../../shared/security/password.js");
     if (!(await verifySecret(password, user.passwordHash))) throw new HttpError(403, "Senha inválida");
     await membership(user.id, familyId, false, "finance");
     const records = await db.$transaction(async (tx) => {
       await audit(tx, user.id, familyId, "FINANCE_EXPORTED", "FinancialEntry");
-      return tx.financialEntry.findMany({ where: { familyId } });
+      return tx.financialEntry.findMany({ where: { familyId, ...(month ? { competence: monthDate(month) } : {}), ...(category ? { category } : {}), ...(kind ? { kind } : {}) } });
     });
     if (format === "json") return records;
     const escape = (value: unknown) =>

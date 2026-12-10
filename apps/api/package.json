@@ -18,7 +18,7 @@
     "start:worker": "node dist/worker.js",
     "privacy:review": "tsx src/scripts/privacy-review.ts",
     "test": "node --import tsx --test tests/domain.test.ts tests/google-calendar.test.ts tests/api.test.ts",
-    "test:unit": "node --import tsx --test tests/domain.test.ts tests/google-calendar.test.ts"
+    "test:unit": "node --import tsx --test tests/domain.test.ts tests/google-calendar.test.ts tests/finance.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1143.0",

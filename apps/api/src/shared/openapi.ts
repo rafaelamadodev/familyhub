@@ -135,6 +135,7 @@ const definitions: Array<[string, string, string]> = [
   ["post", "/api/v1/finance/import", "Import finance entries from CSV."],
   ["post", "/api/v1/finance/{id}/receipt", "Attach a private receipt to a finance entry."],
   ["get", "/api/v1/finance/{id}/receipt", "Generate a short-lived private receipt URL."],
+  ["delete", "/api/v1/finance/{id}/receipt", "Remove a private receipt from a finance entry."],
 ];
 
 export const openApiDocument = {

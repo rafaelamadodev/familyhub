@@ -10,6 +10,15 @@
 .finance-annual-totals { display: flex; gap: 18px; flex-wrap: wrap; color: var(--text-muted); font-size: .85rem; }
 .finance-annual-totals strong { display: block; color: var(--text); font-size: 1rem; }
 .finance-annual-list { display: grid; gap: 8px; }
+.finance-annual-bars { display: grid; gap: 8px; margin-top: 18px; }
+.finance-annual-bar { display: grid; grid-template-columns: 90px 1fr 90px; gap: 10px; align-items: center; font-size: .85rem; }
+.finance-annual-bar-track { height: 12px; display: flex; overflow: hidden; border-radius: 999px; background: #eee9df; }
+.finance-annual-bar-income { background: #79a987; }
+.finance-annual-bar-expense { background: #d49b72; }
+.finance-history-panel { margin-top: var(--space-5, 20px); }
+.finance-history-list { display: grid; gap: 8px; }
+.finance-history-list > div { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
+.finance-history-list small { color: var(--text-muted); }
 .finance-annual-row { display: grid; grid-template-columns: 1.2fr repeat(3, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .finance-annual-row span, .finance-annual-row b { text-align: right; }
 @media (max-width: 700px) { .finance-annual-row { grid-template-columns: 1fr 1fr; } .finance-annual-row strong { grid-column: 1 / -1; } .finance-annual-row span, .finance-annual-row b { text-align: left; } }
