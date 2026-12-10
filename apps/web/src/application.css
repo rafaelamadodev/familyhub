@@ -92,14 +92,6 @@ button:disabled {
   cursor: wait;
   transform: none !important;
 }
-button:focus-visible,
-a:focus-visible,
-select:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid #948ded;
-  outline-offset: 3px;
-}
 .section-gap {
   margin-top: 24px;
 }

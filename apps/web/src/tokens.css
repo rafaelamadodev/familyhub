@@ -20,6 +20,7 @@
   --violet-wash: #e9eee3;
   --home-sidebar: #f1f1e9;
   --home-button-ink: #fff;
+  --focus-ring: #315a42;
 }
 
 :root[data-theme="dark"] {
@@ -36,4 +37,5 @@
   --violet-wash: #303d30;
   --home-sidebar: #272d25;
   --home-button-ink: #20231f;
+  --focus-ring: #bdd9bf;
 }

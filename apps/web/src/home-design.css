@@ -368,6 +368,14 @@ body {
   .home-app .sidebar {
     display: none;
   }
+  .home-app .sidebar.mobile-open {
+    display: flex;
+    width: min(320px, 85vw);
+    z-index: 42;
+  }
+  .home-app .menu-toggle {
+    display: grid;
+  }
   .home-app > main {
     margin-left: 0;
     padding-bottom: calc(85px + env(safe-area-inset-bottom));

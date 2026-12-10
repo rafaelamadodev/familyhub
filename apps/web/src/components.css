@@ -1,0 +1,64 @@
+/* Shared component contracts. Keep this layer small and predictable. */
+.button,
+.button-danger {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  touch-action: manipulation;
+}
+
+.button {
+  border-radius: 10px;
+}
+
+.text-button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.form-stack input:not([type="checkbox"]):not([type="radio"]),
+.form-stack select,
+.form-stack textarea,
+.filters input,
+.filters select,
+.search-field input,
+.family-selector select {
+  min-height: 44px;
+  border-radius: 10px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.form-stack textarea {
+  min-height: 95px;
+}
+
+.record-row .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.empty-state h2,
+.empty-state p {
+  text-wrap: balance;
+}
+
+@media (max-width: 820px) {
+  .button,
+  .button-danger,
+  .text-button {
+    min-height: 44px;
+  }
+
+  .record-row .actions {
+    width: 100%;
+  }
+}
