@@ -303,16 +303,19 @@ export function FinancePage({ familyId }: { familyId: string }) {
             {annualRows.map((item) => { const max = Math.max(item.income, item.expense, 1); return <div className="finance-annual-bar" key={`bar-${item.month}`}><span>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><div className="finance-annual-bar-track"><i className="finance-annual-bar-income" style={{ width: `${(item.income / max) * 100}%` }} /><i className="finance-annual-bar-expense" style={{ width: `${(item.expense / max) * 100}%` }} /></div><b>{currency(item.balance)}</b></div>; })}
           </div>
         </section>
-        <div className="record-list finance-table" role="table" aria-label="Lançamentos financeiros">
-          <div className="finance-table-header" role="row"><span>Descrição</span><span>Categoria</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Ações</span></div>
+        <section className="panel finance-sheet" aria-labelledby="finance-sheet-title">
+          <div className="finance-sheet-heading"><div><p className="eyebrow">LANÇAMENTOS DO MÊS</p><h2 id="finance-sheet-title">Controle financeiro</h2></div><span className="finance-sheet-hint">Use Editar para alterar uma linha</span></div>
+          <div className="record-list finance-table" role="table" aria-label="Lançamentos financeiros">
+          <div className="finance-table-header" role="row"><span>Status</span><span>Descrição</span><span>Categoria</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Ações</span></div>
           {filteredEntries.map((entry) => (
             <article className={`record-row finance-table-row finance-status-${entry.status.toLowerCase()}`} key={entry.id} role="row">
+              <span className="finance-status-pill">{statusLabel(entry.status)}</span>
               <div>
                 <h3>{entry.description}</h3>
               </div>
               <span>{entry.category}</span>
               <span>{entry.dueDate ? new Date(entry.dueDate).toLocaleDateString("pt-BR") : "—"}</span>
-              <span>{entry.kind === "INCOME" ? "Receita" : "Despesa"} · {statusLabel(entry.status)}{entry.recurrence === "MONTHLY" ? " · Mensal" : ""}</span>
+              <span>{entry.kind === "INCOME" ? "Receita" : "Despesa"}{entry.recurrence === "MONTHLY" ? " · Mensal" : ""}</span>
               <strong>{currency(Number(entry.amount))}</strong>
               <div className="actions">
                 <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
@@ -346,7 +349,9 @@ export function FinancePage({ familyId }: { familyId: string }) {
               <p>{entries.length ? "Ajuste os filtros para ver outras contas." : "Registre a primeira despesa para acompanhar o total previsto."}</p>
             </div>
           )}
-        </div>
+          <div className="finance-table-footer"><span>{filteredEntries.length} lançamento{filteredEntries.length === 1 ? "" : "s"}</span><strong>Saldo do mês: {currency(balance)}</strong></div>
+          </div>
+        </section>
         {importing && <p className="muted" role="status">Importando lançamentos…</p>}
         <section className="panel finance-history-panel" aria-labelledby="finance-history-title"><h2 id="finance-history-title">Histórico financeiro</h2>{historyQuery.isPending ? <p className="muted">Carregando histórico…</p> : <div className="finance-history-list">{(historyQuery.data ?? []).slice(0, 12).map((item) => <div key={item.id}><span>{item.action.replace("FINANCE_", "").toLowerCase()}</span><small>{item.actor?.name ?? "Usuário"} · {new Date(item.createdAt).toLocaleString("pt-BR")}</small></div>)}</div>}</section>
       </AsyncState>
