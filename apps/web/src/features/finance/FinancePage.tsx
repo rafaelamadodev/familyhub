@@ -74,6 +74,13 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const statusLabel = (status: string) => (status === "PAID" ? "Paga" : status === "CANCELLED" ? "Cancelada" : "Prevista");
   const balance = totals.income - totals.active;
   const annualTotals = (annualQuery.data ?? []).reduce((summary, item) => ({ income: summary.income + item.income, expense: summary.expense + item.expense, balance: summary.balance + item.balance }), { income: 0, expense: 0, balance: 0 });
+  const annualRows = useMemo(() => {
+    const currentMonth = new Date().getMonth() + 1;
+    return [...(annualQuery.data ?? [])].sort((a, b) => {
+      const order = (monthValue: string) => { const monthNumber = Number(monthValue.slice(5, 7)); return monthNumber >= currentMonth ? monthNumber - currentMonth : monthNumber + 12 - currentMonth; };
+      return order(a.month) - order(b.month);
+    });
+  }, [annualQuery.data]);
   const fields: Field[] = [
     { name: "description", label: "Descrição", required: true },
     { name: "amount", label: "Valor (R$)", type: "number", required: true, min: 0.01, step: "0.01" },
@@ -204,7 +211,6 @@ export function FinancePage({ familyId }: { familyId: string }) {
         <section className="panel editor">
           <RecordForm
             fields={[
-              { name: "password", label: "Confirme sua senha", type: "password", required: true },
               { name: "month", label: "Competência (opcional)", type: "month" },
               { name: "category", label: "Categoria (opcional)" },
               {
@@ -291,26 +297,23 @@ export function FinancePage({ familyId }: { familyId: string }) {
             <div className="finance-annual-totals"><span>Receitas <strong>{currency(annualTotals.income)}</strong></span><span>Despesas <strong>{currency(annualTotals.expense)}</strong></span><span>Saldo <strong>{currency(annualTotals.balance)}</strong></span></div>
           </div>
           <div className="finance-annual-list">
-            {(annualQuery.data ?? []).map((item) => <div className="finance-annual-row" key={item.month}><strong>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "long" })}</strong><span>{currency(item.income)}</span><span>{currency(item.expense)}</span><b className={item.balance < 0 ? "form-error" : ""}>{currency(item.balance)}</b></div>)}
+            {annualRows.map((item) => <div className="finance-annual-row" key={item.month}><strong>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "long" })}</strong><span>{currency(item.income)}</span><span>{currency(item.expense)}</span><b className={item.balance < 0 ? "form-error" : ""}>{currency(item.balance)}</b></div>)}
           </div>
           <div className="finance-annual-bars" aria-label="Gráfico anual de receitas e despesas">
-            {(annualQuery.data ?? []).map((item) => { const max = Math.max(item.income, item.expense, 1); return <div className="finance-annual-bar" key={`bar-${item.month}`}><span>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><div className="finance-annual-bar-track"><i className="finance-annual-bar-income" style={{ width: `${(item.income / max) * 100}%` }} /><i className="finance-annual-bar-expense" style={{ width: `${(item.expense / max) * 100}%` }} /></div><b>{currency(item.balance)}</b></div>; })}
+            {annualRows.map((item) => { const max = Math.max(item.income, item.expense, 1); return <div className="finance-annual-bar" key={`bar-${item.month}`}><span>{new Date(`${item.month}-01T00:00:00Z`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span><div className="finance-annual-bar-track"><i className="finance-annual-bar-income" style={{ width: `${(item.income / max) * 100}%` }} /><i className="finance-annual-bar-expense" style={{ width: `${(item.expense / max) * 100}%` }} /></div><b>{currency(item.balance)}</b></div>; })}
           </div>
         </section>
-        <div className="record-list">
+        <div className="record-list finance-table" role="table" aria-label="Lançamentos financeiros">
+          <div className="finance-table-header" role="row"><span>Descrição</span><span>Categoria</span><span>Vencimento</span><span>Tipo</span><span>Valor</span><span>Ações</span></div>
           {filteredEntries.map((entry) => (
-            <article className="record-row" key={entry.id}>
+            <article className={`record-row finance-table-row finance-status-${entry.status.toLowerCase()}`} key={entry.id} role="row">
               <div>
                 <h3>{entry.description}</h3>
-                <p>
-                  {entry.kind === "INCOME" ? "Receita" : "Despesa"} · {entry.category} · {statusLabel(entry.status)}
-                </p>
-                <small>
-                  {entry.dueDate ? `Vencimento: ${new Date(entry.dueDate).toLocaleDateString("pt-BR")}` : "Sem vencimento"}
-                  {entry.recurrence === "MONTHLY" ? " · Repete mensalmente" : ""}
-                </small>
-                <b>{currency(Number(entry.amount))}</b>
               </div>
+              <span>{entry.category}</span>
+              <span>{entry.dueDate ? new Date(entry.dueDate).toLocaleDateString("pt-BR") : "—"}</span>
+              <span>{entry.kind === "INCOME" ? "Receita" : "Despesa"} · {statusLabel(entry.status)}{entry.recurrence === "MONTHLY" ? " · Mensal" : ""}</span>
+              <strong>{currency(Number(entry.amount))}</strong>
               <div className="actions">
                 <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
                 {entry.documentId && <button className="text-button" onClick={async () => { const result = await send<{ url: string }>(`/api/v1/finance/${entry.id}/receipt`, "GET"); window.open(result.url, "_blank", "noopener,noreferrer"); }}>Abrir comprovante</button>}

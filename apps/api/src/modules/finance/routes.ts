@@ -273,11 +273,9 @@ export async function registerFinanceRoutes(app: FastifyInstance) {
   app.post("/api/v1/finance/export", async (request, reply) => {
     const user = await requireUser(request);
     verified(user);
-    const { familyId, password, format, month, category, kind } = familyQuery
-      .extend({ password: z.string().max(128), format: z.enum(["json", "csv"]), month: monthSchema.optional(), category: z.string().max(80).optional(), kind: z.enum(["EXPENSE", "INCOME"]).optional() })
+    const { familyId, format, month, category, kind } = familyQuery
+      .extend({ format: z.enum(["json", "csv"]), month: monthSchema.optional(), category: z.string().max(80).optional(), kind: z.enum(["EXPENSE", "INCOME"]).optional() })
       .parse(request.body);
-    const { verifySecret } = await import("../../shared/security/password.js");
-    if (!(await verifySecret(password, user.passwordHash))) throw new HttpError(403, "Senha inválida");
     await membership(user.id, familyId, false, "finance");
     const records = await db.$transaction(async (tx) => {
       await audit(tx, user.id, familyId, "FINANCE_EXPORTED", "FinancialEntry");
