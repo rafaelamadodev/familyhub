@@ -5,6 +5,8 @@ import { RecordForm, type Field } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
 import { useUrlParam } from "../../hooks/useUrlParam";
+import { useConfirm } from "../../components/ui/ConfirmProvider";
+import { useToast } from "../../components/ui/ToastProvider";
 type Entry = {
   id: string;
   description: string;
@@ -41,6 +43,8 @@ export function FinancePage({ familyId }: { familyId: string }) {
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
+  const confirm = useConfirm();
+  const toast = useToast();
   const entries = query.data?.entries ?? [];
   const categories = useMemo(
     () => Array.from(new Set(entries.map((entry) => entry.category))).sort((a, b) => a.localeCompare(b, "pt-BR")),
@@ -275,7 +279,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
                   <div className="finance-budget-copy"><strong>{budget.category}</strong><span>{currency(Number(budget.spent))} de {currency(Number(budget.amount))}</span></div>
                   <div className="finance-budget-track" aria-label={`${percentage}% do orçamento utilizado`}><span style={{ width: `${percentage}%` }} /></div>
                   <small className={remaining < 0 ? "form-error" : "muted"}>{remaining >= 0 ? `${currency(remaining)} disponíveis` : `${currency(Math.abs(remaining))} acima do limite`}</small>
-                  <div className="actions"><button className="text-button" onClick={() => { setEditingBudget(budget); setBudgeting(true); }}>Editar</button><button className="danger-button" onClick={async () => { if (confirm("Excluir este orçamento?")) { await domainApi.remove("finance/budgets", budget.id); await refresh(); } }}>Excluir</button></div>
+                  <div className="actions"><button className="text-button" onClick={() => { setEditingBudget(budget); setBudgeting(true); }}>Editar</button><button className="danger-button" onClick={async () => { if (await confirm({ title: "Excluir orçamento?", description: "O limite desta categoria será removido.", confirmLabel: "Excluir orçamento" })) { await domainApi.remove("finance/budgets", budget.id); toast.success("Orçamento excluído", "O limite foi removido."); await refresh(); } }}>Excluir</button></div>
                 </article>
               );
             })}
@@ -310,7 +314,7 @@ export function FinancePage({ familyId }: { familyId: string }) {
               <div className="actions">
                 <label className="text-button">Anexar comprovante<input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = async () => { const base64 = String(reader.result).split(",")[1] ?? ""; await send(`/api/v1/finance/${entry.id}/receipt`, "POST", { filename: file.name, mime: file.type, base64 }); await refresh(); }; reader.readAsDataURL(file); event.target.value = ""; }} /></label>
                 {entry.documentId && <button className="text-button" onClick={async () => { const result = await send<{ url: string }>(`/api/v1/finance/${entry.id}/receipt`, "GET"); window.open(result.url, "_blank", "noopener,noreferrer"); }}>Abrir comprovante</button>}
-                {entry.documentId && <button className="danger-button" onClick={async () => { if (confirm("Remover comprovante?")) { await send(`/api/v1/finance/${entry.id}/receipt`, "DELETE"); await refresh(); } }}>Remover comprovante</button>}
+                {entry.documentId && <button className="danger-button" onClick={async () => { if (await confirm({ title: "Remover comprovante?", description: "O arquivo continuará protegido, mas será removido deste lançamento.", confirmLabel: "Remover comprovante" })) { await send(`/api/v1/finance/${entry.id}/receipt`, "DELETE"); toast.success("Comprovante removido", "O lançamento foi atualizado."); await refresh(); } }}>Remover comprovante</button>}
                 <button className="text-button" onClick={async () => { await send(`/api/v1/finance/${entry.id}/duplicate`, "POST", {}); await refresh(); }}>Duplicar</button>
                 {entry.status !== "PAID" && entry.status !== "CANCELLED" && <button className="text-button" onClick={async () => { await domainApi.update("finance", entry.id, { status: "PAID", paidAt: new Date().toISOString() }); await refresh(); }}>Marcar como paga</button>}
                 <button className="text-button" onClick={() => setEditing(entry)}>
@@ -319,10 +323,10 @@ export function FinancePage({ familyId }: { familyId: string }) {
                 <button
                   className="danger-button"
                   onClick={async () => {
-                    if (!confirm("Excluir esta conta?")) return;
+                    if (!(await confirm({ title: "Excluir lançamento?", description: "Esta movimentação será removida definitivamente.", confirmLabel: "Excluir lançamento" }))) return;
                     try {
                       await domainApi.remove("finance", entry.id);
-                      await refresh();
+                      toast.success("Lançamento excluído", "A movimentação foi removida."); await refresh();
                     } catch (error) {
                       setError((error as Error).message);
                     }

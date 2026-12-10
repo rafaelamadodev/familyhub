@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app/App";
+import { ToastProvider } from "./components/ui/ToastProvider";
+import { ConfirmProvider } from "./components/ui/ConfirmProvider";
 // Legacy layers: preserve their order until visual snapshots approve further consolidation.
 import "./styles.css";
 import "./focus.css";
@@ -22,6 +24,6 @@ import "./finance.css";
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 2000 } } });
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
-    <App />
+    <ToastProvider><ConfirmProvider><App /></ConfirmProvider></ToastProvider>
   </QueryClientProvider>,
 );

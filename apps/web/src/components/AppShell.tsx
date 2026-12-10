@@ -140,18 +140,21 @@ export function AppShell({
   };
   useEffect(() => {
     if (!menu) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenu(false);
     };
     window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
   }, [menu]);
   return (
     <div className="home-app">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
-      <aside className={"sidebar " + (menu ? "mobile-open" : "")}>
+      <aside className={"sidebar " + (menu ? "mobile-open" : "")} aria-label="Menu principal">
         <Brand />
         <p className="sidebar-family">{familyName}</p>
+        <button className="sidebar-close" type="button" onClick={() => setMenu(false)}>Fechar menu</button>
         <nav aria-label="Navegação principal">
           {items.map((item) => (
             <button
@@ -200,7 +203,7 @@ export function AppShell({
             </span>
           </div>
           <div className="actions">
-            {route === "Início" && <GlobalSearch familyId={familyId} onNavigate={go} />}
+            <GlobalSearch familyId={familyId} onNavigate={go} />
             <ThemeToggle dark={dark} onToggle={onToggleTheme} />
             <button
               className="topbar-notifications"

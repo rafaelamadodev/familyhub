@@ -4,8 +4,10 @@ import { ErrorNotice } from "./ErrorNotice";
 export function LoadingState() {
   return (
     <div className="panel async-state" role="status" aria-live="polite" aria-busy="true">
-      <span className="async-state-spinner" aria-hidden="true" />
-      Carregando seus dados…
+      <span className="skeleton-line skeleton-line-short" aria-hidden="true" />
+      <span className="skeleton-line" aria-hidden="true" />
+      <span className="skeleton-line skeleton-line-medium" aria-hidden="true" />
+      <span className="sr-only">Carregando seus dados…</span>
     </div>
   );
 }

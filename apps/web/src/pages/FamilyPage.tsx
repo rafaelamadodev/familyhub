@@ -8,6 +8,8 @@ import { RecordForm } from "../components/forms/RecordForm";
 import { AsyncState } from "../components/ui/AsyncState";
 import { PhotoPicker } from "../components/forms/PhotoPicker";
 import { GoogleCalendarSettings } from "../features/family/GoogleCalendarSettings";
+import { useConfirm } from "../components/ui/ConfirmProvider";
+import { useToast } from "../components/ui/ToastProvider";
 type Invite = {
   id: string;
   email: string | null;
@@ -17,6 +19,8 @@ type Invite = {
   revokedAt: string | null;
 };
 export function FamilyPage({ family, admin }: { family: Family; admin: boolean }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [photo, setPhoto] = useState(family.avatarUrl);
   const [created, setCreated] = useState<{ code: string; link: string } | null>(null);
   const [notice, setNotice] = useState("");
@@ -243,13 +247,14 @@ export function FamilyPage({ family, admin }: { family: Family; admin: boolean }
                   )}
                   <button
                     className="danger-button"
-                    onClick={() => {
-                      if (confirm("Remover este membro da família?"))
-                        void act(() =>
+                    onClick={async () => {
+                      if (await confirm({ title: "Remover membro?", description: "Este membro perderá acesso à família.", confirmLabel: "Remover membro" })) {
+                        await act(() =>
                           send("/api/v1/families/" + family.id + "/members/" + member.id, "PATCH", {
                             status: "REVOKED",
                           }),
-                        );
+                        ); toast.success("Membro removido", "O acesso foi revogado.");
+                      }
                     }}
                   >
                     Remover

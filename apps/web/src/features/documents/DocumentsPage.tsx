@@ -5,6 +5,8 @@ import { RecordForm } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
 import { useUrlParam } from "../../hooks/useUrlParam";
+import { useConfirm } from "../../components/ui/ConfirmProvider";
+import { useToast } from "../../components/ui/ToastProvider";
 type Document = {
   id: string;
   name: string;
@@ -24,6 +26,8 @@ async function encode(file: File) {
   });
 }
 export function DocumentsPage({ familyId, childId }: { familyId: string; childId?: string }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const query = useFamilyData<Document[]>("documents", familyId, childId ? "&childId=" + childId : "");
   const refresh = useRefresh();
   const [uploading, setUploading] = useState<Document | "new" | null>(null);
@@ -149,10 +153,10 @@ export function DocumentsPage({ familyId, childId }: { familyId: string; childId
                   <button
                     className="danger-button"
                     onClick={async () => {
-                      if (!confirm("Excluir o documento e suas versões?")) return;
+                      if (!(await confirm({ title: "Excluir documento?", description: "O documento e suas versões serão removidos.", confirmLabel: "Excluir documento" }))) return;
                       try {
                         await domainApi.remove("documents", doc.id);
-                        await refresh();
+                        toast.success("Documento excluído", "O arquivo foi removido."); await refresh();
                       } catch (error) {
                         setError((error as Error).message);
                       }

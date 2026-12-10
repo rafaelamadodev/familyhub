@@ -6,6 +6,8 @@ import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
 import { daysFromRule, weekdayOptions } from "../recurrence";
 import { useUrlParam } from "../../hooks/useUrlParam";
+import { useConfirm } from "../../components/ui/ConfirmProvider";
+import { useToast } from "../../components/ui/ToastProvider";
 
 export function TasksPage({
   familyId,
@@ -18,6 +20,8 @@ export function TasksPage({
   readOnly: boolean;
   focusedId?: string;
 }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [status, setStatus] = useUrlParam("status", "OPEN");
   const [assignee, setAssignee] = useUrlParam("assignee", "");
   const [deadline, setDeadline] = useUrlParam("deadline", "");
@@ -251,9 +255,8 @@ export function TasksPage({
                     </button>
                     <button
                       className="danger-button"
-                      onClick={() => {
-                        if (confirm("Excluir esta tarefa?"))
-                          void act(() => domainApi.remove("tasks", task.id));
+                      onClick={async () => {
+                        if (await confirm({ title: "Excluir tarefa?", description: "Esta tarefa será removida definitivamente.", confirmLabel: "Excluir tarefa" })) { await act(() => domainApi.remove("tasks", task.id)); toast.success("Tarefa excluída", "A tarefa foi removida."); }
                       }}
                     >
                       Excluir

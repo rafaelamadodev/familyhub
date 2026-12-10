@@ -3,6 +3,13 @@
   outline-offset: 2px;
   animation: familyhub-focus-pulse 1.8s ease-out 1;
 }
+ :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary, #5146e5) 70%, white);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
 @keyframes familyhub-focus-pulse {
   0% {
     background: #eceaff;

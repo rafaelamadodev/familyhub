@@ -3,8 +3,12 @@ import { domainApi } from "../../api/domain";
 import { RecordForm } from "../../components/forms/RecordForm";
 import { AsyncState } from "../../components/ui/AsyncState";
 import { useFamilyData, useRefresh } from "../useFamilyData";
+import { useConfirm } from "../../components/ui/ConfirmProvider";
+import { useToast } from "../../components/ui/ToastProvider";
 type Growth = { id: string; measuredOn: string; weightKg: string | null; heightCm: string | null };
 export function GrowthPage({ familyId, childId }: { familyId: string; childId: string }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const query = useFamilyData<Growth[]>("growth-records", familyId, "&childId=" + childId);
   const refresh = useRefresh();
   const [adding, setAdding] = useState(false);
@@ -53,10 +57,10 @@ export function GrowthPage({ familyId, childId }: { familyId: string; childId: s
               <button
                 className="danger-button"
                 onClick={async () => {
-                  if (!confirm("Excluir esta medição?")) return;
+                  if (!(await confirm({ title: "Excluir medição?", description: "Este registro será removido.", confirmLabel: "Excluir medição" }))) return;
                   try {
                     await domainApi.remove("growth-records", record.id);
-                    await refresh();
+                    toast.success("Medição excluída", "O registro foi removido."); await refresh();
                   } catch (error) {
                     setError((error as Error).message);
                   }
