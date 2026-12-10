@@ -94,3 +94,32 @@
 .finance-page .page-heading { align-items: flex-end; }
 .finance-page .filters { padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: 14px; background: color-mix(in srgb, var(--surface) 90%, transparent); }
 .finance-page .finance-summary-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Spreadsheet-first finance view: the sheet is the primary surface. */
+.finance-page { max-width: none; margin: 0; }
+.finance-page > .finance-summary-grid,
+.finance-page > .finance-budget-panel,
+.finance-page > .finance-annual-panel,
+.finance-page > .finance-history-panel { display: none; }
+.finance-page .page-heading { align-items: center; padding: 12px 0; margin: 0; border-bottom: 1px solid var(--border-subtle); }
+.finance-page .page-heading h1 { margin: 0; font-size: 1.5rem; }
+.finance-page .page-heading .eyebrow, .finance-page .page-heading .subtitle { display: none; }
+.finance-page .page-heading .actions { margin-left: auto; }
+.finance-page .filters { padding: 10px 0; margin: 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: transparent; gap: 6px; }
+.finance-page .filters label { display: flex; align-items: center; gap: 6px; font-size: .76rem; }
+.finance-page .filters label > input, .finance-page .filters label > select { height: 34px; padding: 5px 8px; }
+.finance-page .finance-spreadsheet { margin-top: 14px; border: 1px solid var(--border-subtle); border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }
+.finance-page .finance-sheet-heading { padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); }
+.finance-page .finance-sheet-heading h2 { font-size: 1rem; }
+.finance-spreadsheet table { border-collapse: collapse; }
+.finance-spreadsheet th, .finance-spreadsheet td { padding: 7px 9px; border-right: 1px solid var(--border-subtle); }
+.finance-spreadsheet th { font-size: .68rem; }
+.finance-spreadsheet input, .finance-spreadsheet select { border-radius: 2px; padding: 5px; }
+.finance-spreadsheet input:hover, .finance-spreadsheet input:focus, .finance-spreadsheet select:hover, .finance-spreadsheet select:focus { border-color: #4285f4; box-shadow: 0 0 0 1px #4285f4; }
+.finance-spreadsheet .finance-status-planned td { background: #fff3c4; color: #5f4b00; }
+@media (max-width: 700px) {
+  .finance-page .page-heading { align-items: flex-start; flex-direction: column; }
+  .finance-page .page-heading .actions { margin-left: 0; width: 100%; }
+  .finance-page .filters { align-items: stretch; flex-direction: column; }
+  .finance-page .filters label { justify-content: space-between; }
+}
